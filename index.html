@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh Tức Thì</title>
+  <title>NTH - Scan & Chụp Ảnh</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -26,12 +26,10 @@
 
     .card { background: #fff; border-radius: 10px; padding: 11px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); border: 1px solid #cbd5e1; width: 100%; }
 
-    .text-input, .select-box {
+    .text-input {
       width: 100%; padding: 8px 9px; font-size: 12px; border: 1.5px solid #cbd5e1;
       border-radius: 7px; background: #fff; color: #0f172a; font-weight: 600; margin-bottom: 8px; outline: none;
     }
-    .text-input:focus, .select-box:focus { border-color: #059669; }
-
     .input-box {
       width: 100%; padding: 9px 10px; font-size: 13.5px; border: 2px solid #059669;
       background: #f0fdf4; color: #064e3b; border-radius: 8px; outline: none; font-weight: 700; margin-bottom: 8px;
@@ -78,7 +76,6 @@
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-flash { background: #f59e0b; color: #0f172a; }
     .btn-flash.active { background: #fef08a; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .options-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #475569; margin-top: 4px; }
     .options-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 600; }
@@ -87,7 +84,6 @@
       display: none; margin-top: 8px; padding: 8px 9px; border-radius: 8px;
       font-size: 11.5px; font-weight: 700; line-height: 1.35;
       background: #dcfce7; color: #166534; border: 1.5px solid #22c55e;
-      align-items: center; justify-content: space-between; gap: 6px;
     }
     .fast-toast.warn-toast { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
     .fast-toast.err-toast { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
@@ -129,7 +125,6 @@
       font-size: 11px; white-space: nowrap; position: sticky; top: 0; z-index: 2;
     }
     .dash-table td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; white-space: nowrap; }
-    .dash-table tr:hover td { background: #f8fafc; }
     .thumb { width: 48px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer; }
     .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; }
     .pill.ok { background: #dcfce7; color: #166534; }
@@ -164,10 +159,6 @@
       <div class="card">
         <input type="text" id="operatorInput" class="text-input" placeholder="Người quét / Tổ (vd: UV - Ca đêm)">
 
-        <select id="cameraDeviceSelect" class="select-box" style="display:none;" onchange="onSelectCameraDevice()">
-          <option value="">-- Camera máy tính --</option>
-        </select>
-
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
@@ -177,9 +168,8 @@
           <div class="cam-live-badge">🔁 Đang quét liên tục</div>
           <div id="camFlashEffect" class="cam-flash-effect"></div>
           <div id="cameraView"></div>
-          <div class="scan-hint">⚡ Đưa mã vạch / QR vào khung — tự động chụp & lưu</div>
+          <div id="scanHintText" class="scan-hint">Đưa mã vạch / QR vào khung sáng</div>
           <div class="cam-controls">
-            <button id="switchCamBtn" class="btn btn-snap" onclick="switchMobileRearCamera()">🔄 Đổi cam</button>
             <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Đèn</button>
             <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng Cam</button>
           </div>
@@ -249,22 +239,20 @@
   </div>
 
   <script>
-    const CONFIG = {
-      endpoint: 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec',
-      secret: 'NTH_SCAN_PHOTO_2026',
-      queueKey: 'NTH_SCANPHOTO_QUEUE_V1',
-      doneKey: 'NTH_SCANPHOTO_DONE_V1',
-      camDeviceKey: 'NTH_SCANPHOTO_PC_CAM_DEVICE_ID',
-      cooldownMs: 1800,
-      throttleMs: 250,
-      maxShotWidth: 1024,
-      jpegQuality: 0.72,
-      maxRetries: 5,
-      maxQueue: 250,
-      maxDoneRows: 120
-    };
+    var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
+    var SECRET = 'NTH_SCAN_PHOTO_2026';
+    var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
+    var DONE_KEY = 'NTH_SCANPHOTO_DONE_V1';
 
-    const SUPPORTED_FORMATS = (typeof Html5QrcodeSupportedFormats !== 'undefined') ? [
+    var html5QrCode = null;
+    var isCameraRunning = false;
+    var isFlashOn = false;
+    var lastScanCode = '';
+    var lastScanTime = 0;
+    var lastSubmittedCode = '';
+    var sending = false;
+
+    var SUPPORTED_FORMATS = (typeof Html5QrcodeSupportedFormats !== "undefined") ? [
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_39,
@@ -278,29 +266,15 @@
       Html5QrcodeSupportedFormats.DATA_MATRIX
     ] : [];
 
-    let html5QrCode = null;
-    let isCameraRunning = false;
-    let isStartingCamera = false;
-    let isFlashOn = false;
-    let mobileRearCams = [];
-    let mobileCamIdx = 0;
-    let gunStream = null;
-    let gunVideoEl = null;
-    let lastScanCode = '';
-    let lastScanTime = 0;
-    let lastSubmittedCode = '';
-    let sending = false;
+    var queue = loadArr(QUEUE_KEY);
+    var doneRows = loadArr(DONE_KEY);
 
-    let queue = loadArr(CONFIG.queueKey);
-    let doneRows = loadArr(CONFIG.doneKey);
-
-    const inputEl = document.getElementById('orderInput');
-    const operatorEl = document.getElementById('operatorInput');
-    const camSelectEl = document.getElementById('cameraDeviceSelect');
-    const flashBtnEl = document.getElementById('flashBtn');
-    const queueBadgeEl = document.getElementById('queueBadgeText');
-    const fastToastEl = document.getElementById('fastToast');
-    const fastToastTextEl = document.getElementById('fastToastText');
+    var inputEl = document.getElementById('orderInput');
+    var operatorEl = document.getElementById('operatorInput');
+    var flashBtnEl = document.getElementById('flashBtn');
+    var queueBadgeEl = document.getElementById('queueBadgeText');
+    var fastToastEl = document.getElementById('fastToast');
+    var fastToastTextEl = document.getElementById('fastToastText');
 
     function isMobileDevice() {
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 960;
@@ -312,20 +286,12 @@
       }
     }
     function loadArr(key) {
-      try { const d = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(d) ? d : []; }
+      try { var d = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(d) ? d : []; }
       catch (e) { return []; }
     }
     function saveState() {
-      try {
-        if (queue.length > CONFIG.maxQueue) queue = queue.slice(-CONFIG.maxQueue);
-        localStorage.setItem(CONFIG.queueKey, JSON.stringify(queue));
-      } catch (e) {
-        for (let i = 0; i < queue.length; i++) {
-          if (queue[i].imageBase64) { queue[i].imageBase64 = ''; queue[i].note = 'DROP_IMG_QUOTA'; break; }
-        }
-        try { localStorage.setItem(CONFIG.queueKey, JSON.stringify(queue)); } catch (_) {}
-      }
-      try { localStorage.setItem(CONFIG.doneKey, JSON.stringify(doneRows.slice(0, CONFIG.maxDoneRows))); } catch (e) {}
+      try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.slice(-250))); } catch (e) {}
+      try { localStorage.setItem(DONE_KEY, JSON.stringify(doneRows.slice(0, 120))); } catch (e) {}
       renderKPIs();
       renderRows();
     }
@@ -333,24 +299,24 @@
     function playBeep(isOk) {
       if (!document.getElementById('beepOn').checked) return;
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        var ctx = new AudioCtx();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(isOk === false ? 420 : 1850, ctx.currentTime);
         gain.gain.setValueAtTime(0.28, ctx.currentTime);
         osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(); osc.stop(ctx.currentTime + (isOk === false ? 0.3 : 0.09));
+        osc.start(); osc.stop(ctx.currentTime + (isOk === false ? 0.32 : 0.1));
       } catch (e) {}
     }
 
     function flashCameraGreen() {
-      const f = document.getElementById('camFlashEffect');
-      if (!f) return;
-      f.style.opacity = '1';
-      setTimeout(() => { f.style.opacity = '0'; }, 180);
+      var flashEl = document.getElementById('camFlashEffect');
+      if (!flashEl) return;
+      flashEl.style.opacity = '1';
+      setTimeout(function() { flashEl.style.opacity = '0'; }, 180);
     }
 
     function showToast(msg, type) {
@@ -360,131 +326,27 @@
     }
 
     function normalizeOrderCode(raw) {
-      const code = String(raw || '').trim().replace(/^#+/, '').toUpperCase().replace(/[|\\]/g, '/');
+      var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase().replace(/[|\\]/g, '/');
       if (!code) return '';
-      const m = code.match(/([A-Z0-9]+-[A-Z0-9\/-]+|[A-Z]*\d{5,}[A-Z0-9\/-]*)$/);
+      var m = code.match(/([A-Z0-9]+-[A-Z0-9\/-]+|[A-Z]*\d{5,}[A-Z0-9\/-]*)$/);
       return m ? m[1] : code;
     }
 
-    function captureFromVideo(video) {
+    function captureFrameFromCameraView() {
+      var video = document.querySelector('#cameraView video');
       if (!video || !video.videoWidth) return '';
-      const scale = Math.min(1, CONFIG.maxShotWidth / video.videoWidth);
-      const c = document.createElement('canvas');
+      var scale = Math.min(1, 1024 / video.videoWidth);
+      var c = document.createElement('canvas');
       c.width = Math.round(video.videoWidth * scale);
       c.height = Math.round(video.videoHeight * scale);
       c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', CONFIG.jpegQuality);
-    }
-
-    function isRearLabel(label) {
-      const l = String(label || '').toLowerCase();
-      if (/front|trước|selfie|user|facetime|trueDepth/i.test(l)) return false;
-      return /back|rear|environment|sau|main|wide|camera2\s*0|0,\s*facing\s*back/i.test(l);
-    }
-
-    async function refreshCameraDevices() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cams = devices.filter(d => d.kind === 'videoinput');
-
-        if (isMobileDevice()) {
-          camSelectEl.style.display = 'none';
-          const rear = cams.filter(d => isRearLabel(d.label));
-          mobileRearCams = rear.length ? rear : cams.filter(d => !/front|trước|selfie|user/i.test(d.label || ''));
-          if (!mobileRearCams.length) mobileRearCams = cams;
-          return cams;
-        }
-
-        if (!cams.length) { camSelectEl.style.display = 'none'; return []; }
-        camSelectEl.style.display = 'block';
-        const savedId = localStorage.getItem(CONFIG.camDeviceKey) || '';
-        camSelectEl.innerHTML = '<option value="">-- Camera máy tính (tự động) --</option>';
-        cams.forEach((cam, idx) => {
-          const opt = document.createElement('option');
-          opt.value = cam.deviceId;
-          opt.textContent = cam.label || `Webcam ${idx + 1}`;
-          if (cam.deviceId === savedId) opt.selected = true;
-          camSelectEl.appendChild(opt);
-        });
-        return cams;
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function onSelectCameraDevice() {
-      if (isMobileDevice()) return;
-      const devId = camSelectEl.value || '';
-      if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
-      else localStorage.removeItem(CONFIG.camDeviceKey);
-      stopGunStream();
-      if (isCameraRunning) {
-        stopCamera().then(() => setTimeout(startCamera, 200));
-      }
-    }
-
-    function stopGunStream() {
-      if (gunStream) {
-        try { gunStream.getTracks().forEach(t => t.stop()); } catch (_) {}
-        gunStream = null;
-      }
-      if (gunVideoEl) gunVideoEl.srcObject = null;
-    }
-
-    async function ensureGunCameraStream() {
-      // Tuyệt đối không mở luồng ẩn khi html5QrCode đang giữ camera (tránh NotReadableError)
-      if (isCameraRunning) return null;
-      if (gunStream && gunStream.active) return gunVideoEl;
-
-      const mobile = isMobileDevice();
-      const savedId = !mobile ? (camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '') : '';
-      const rearId = mobile && mobileRearCams[mobileCamIdx] ? mobileRearCams[mobileCamIdx].deviceId : '';
-
-      const candidates = [];
-      if (savedId) candidates.push({ video: { deviceId: { exact: savedId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      if (rearId) candidates.push({ video: { deviceId: { exact: rearId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      candidates.push({ video: mobile ? { facingMode: { exact: 'environment' } } : { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      candidates.push({ video: true, audio: false });
-
-      let stream = null;
-      for (let i = 0; i < candidates.length; i++) {
-        try { stream = await navigator.mediaDevices.getUserMedia(candidates[i]); break; } catch (_) {}
-      }
-      if (!stream) return null;
-
-      gunStream = stream;
-      if (!mobile) {
-        const track = gunStream.getVideoTracks()[0];
-        const devId = track && track.getSettings ? track.getSettings().deviceId : '';
-        if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
-      }
-      if (!gunVideoEl) {
-        gunVideoEl = document.createElement('video');
-        gunVideoEl.playsInline = true;
-        gunVideoEl.muted = true;
-      }
-      gunVideoEl.srcObject = gunStream;
-      await gunVideoEl.play().catch(() => {});
-      return gunVideoEl;
-    }
-
-    async function captureBestFrame(source) {
-      const qrVideo = document.querySelector('#cameraView video');
-      if (qrVideo && qrVideo.videoWidth) return captureFromVideo(qrVideo);
-      if (source === 'PHONE_CAM' || isCameraRunning) return '';
-      try {
-        const v = await ensureGunCameraStream();
-        return v ? captureFromVideo(v) : '';
-      } catch (_) {
-        return '';
-      }
+      return c.toDataURL('image/jpeg', 0.72);
     }
 
     function showPreview(src, label) {
-      const img = document.getElementById('previewImg');
-      const empty = document.getElementById('previewEmpty');
-      const meta = document.getElementById('previewMeta');
+      var img = document.getElementById('previewImg');
+      var empty = document.getElementById('previewEmpty');
+      var meta = document.getElementById('previewMeta');
       if (!src) return;
       img.src = src;
       img.style.display = 'block';
@@ -492,296 +354,237 @@
       if (label) { meta.textContent = label; meta.style.display = 'block'; }
     }
 
-    async function processIncomingCode(rawCode, source, forcePhoto) {
-      const code = normalizeOrderCode(rawCode);
-      if (!code) return;
-      const now = Date.now();
+    function processIncomingCode(rawCode, source, forcePhoto) {
+      var cleanCode = normalizeOrderCode(rawCode);
+      if (!cleanCode) return;
+      var now = Date.now();
       if (!forcePhoto) {
-        if (code === lastScanCode && (now - lastScanTime) < CONFIG.cooldownMs) return;
-        if ((now - lastScanTime) < CONFIG.throttleMs) return;
+        if (cleanCode === lastScanCode && (now - lastScanTime) < 1800) return;
+        if ((now - lastScanTime) < 250) return;
       }
-      lastScanCode = code;
+      lastScanCode = cleanCode;
       lastScanTime = now;
-      lastSubmittedCode = code;
+      lastSubmittedCode = cleanCode;
       inputEl.value = '';
 
       playBeep(true);
-      if (navigator.vibrate) navigator.vibrate(70);
-      if (source === 'PHONE_CAM') flashCameraGreen();
+      if (navigator.vibrate) navigator.vibrate(80);
+      flashCameraGreen();
 
-      const needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
-      const imageBase64 = needPhoto ? await captureBestFrame(source) : '';
-      const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
-      const id = `${now}_${Math.random().toString(36).slice(2, 6)}`;
+      var needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
+      var imageBase64 = needPhoto ? captureFrameFromCameraView() : '';
+      var timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      var id = now + '_' + Math.random().toString(36).substr(2, 5);
+      var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
 
-      if (imageBase64) showPreview(imageBase64, `#${code} • ${source} • ${timeStr}`);
-      document.getElementById('kpiLast').textContent = code;
-      showToast(`⚡ Đã nhận #${code} (${source}) — đang đẩy nền...`, 'ok');
+      if (imageBase64) showPreview(imageBase64, '#' + cleanCode + ' • ' + src + ' • ' + timeStr);
+      document.getElementById('kpiLast').textContent = cleanCode;
+      showToast('⚡ Đã nhận #' + cleanCode + ' (' + src + ') — đang đẩy nền...', 'ok');
 
-      const item = {
-        id, timeStr, createdAt: new Date().toISOString(),
-        secret: CONFIG.secret, code, source,
-        operator: operatorEl.value.trim(),
-        imageBase64, thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
-        note: '', retries: 0, status: 'pending', photoUrl: '', error: ''
+      var item = {
+        id: id, timeStr: timeStr, secret: SECRET, code: cleanCode, source: src,
+        operator: operatorEl.value.trim(), imageBase64: imageBase64,
+        thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
+        retries: 0, status: 'pending', photoUrl: '', error: ''
       };
-
       queue.push(item);
-      upsertDone({ ...item, imageBase64: '' });
+      upsertDone({ id: id, timeStr: timeStr, code: cleanCode, source: src, thumb: item.thumb, status: 'pending', photoUrl: '', error: '' });
       saveState();
       pumpQueue();
       safeFocusInput();
     }
 
     function upsertDone(row) {
-      const idx = doneRows.findIndex(x => x.id === row.id);
-      if (idx >= 0) doneRows[idx] = { ...doneRows[idx], ...row };
+      var idx = doneRows.findIndex(function(x) { return x.id === row.id; });
+      if (idx >= 0) doneRows[idx] = Object.assign({}, doneRows[idx], row);
       else doneRows.unshift(row);
     }
 
     async function pumpQueue() {
       if (sending) return;
-      const next = queue.find(x => x.status === 'pending');
+      var next = queue.find(function(x) { return x.status === 'pending'; });
       if (!next) { renderKPIs(); return; }
-
       sending = true;
       renderKPIs();
       try {
-        const res = await fetch(CONFIG.endpoint, {
+        var res = await fetch(ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             secret: next.secret, code: next.code, source: next.source,
-            operator: next.operator, imageBase64: next.imageBase64, note: next.note
+            operator: next.operator, imageBase64: next.imageBase64
           })
         });
-        const data = await res.json();
+        var data = await res.json();
         if (!data.ok) throw new Error(data.error || 'SERVER_ERR');
-
-        queue = queue.filter(x => x.id !== next.id);
+        queue = queue.filter(function(x) { return x.id !== next.id; });
         upsertDone({ id: next.id, status: 'ok', photoUrl: data.photoUrl || '', error: '' });
-        showToast(`✅ Đã lưu Sheet/Drive: #${next.code}`, 'ok');
+        showToast('✅ Đã lưu Sheet/Drive: #' + next.code, 'ok');
       } catch (err) {
         next.retries = (next.retries || 0) + 1;
         next.error = String(err && err.message ? err.message : err);
-        next.status = next.retries >= CONFIG.maxRetries ? 'failed' : 'pending';
+        next.status = next.retries >= 5 ? 'failed' : 'pending';
         upsertDone({ id: next.id, status: next.status, error: next.error });
-        showToast(`⚠️ Lỗi #${next.code} (${next.retries}/${CONFIG.maxRetries}): ${next.error}`, 'err');
+        showToast('⚠️ Lỗi #' + next.code + ': ' + next.error, 'err');
         if (next.status === 'pending') {
-          sending = false;
-          saveState();
-          setTimeout(pumpQueue, 2000);
-          return;
+          sending = false; saveState(); setTimeout(pumpQueue, 2000); return;
         }
       } finally {
         sending = false;
       }
       saveState();
-      if (queue.some(x => x.status === 'pending')) pumpQueue();
+      if (queue.some(function(x) { return x.status === 'pending'; })) pumpQueue();
     }
 
     function retryFailed() {
-      let n = 0;
-      queue.forEach(x => { if (x.status === 'failed') { x.status = 'pending'; x.retries = 0; x.error = ''; n++; } });
-      doneRows.forEach(x => { if (x.status === 'failed') x.status = 'pending'; });
+      var n = 0;
+      queue.forEach(function(x) { if (x.status === 'failed') { x.status = 'pending'; x.retries = 0; x.error = ''; n++; } });
+      doneRows.forEach(function(x) { if (x.status === 'failed') x.status = 'pending'; });
       if (n) { saveState(); pumpQueue(); }
-      else showToast('Không có mã lỗi nào cần gửi lại.', 'warn');
     }
-
     function retryOne(id) {
-      const q = queue.find(x => x.id === id);
+      var q = queue.find(function(x) { return x.id === id; });
       if (q) { q.status = 'pending'; q.retries = 0; q.error = ''; }
-      upsertDone({ id, status: 'pending', error: '' });
-      saveState();
-      pumpQueue();
+      upsertDone({ id: id, status: 'pending', error: '' });
+      saveState(); pumpQueue();
     }
-
     function clearFailed() {
-      queue = queue.filter(x => x.status !== 'failed');
-      doneRows = doneRows.filter(x => x.status !== 'failed');
+      queue = queue.filter(function(x) { return x.status !== 'failed'; });
+      doneRows = doneRows.filter(function(x) { return x.status !== 'failed'; });
       saveState();
     }
 
     function handleManualSubmit() {
-      const v = inputEl.value.trim();
+      var v = inputEl.value.trim();
       if (!v) { safeFocusInput(); return; }
       processIncomingCode(v, 'GUN_HID', false);
     }
-
     function manualReshot() {
-      if (!lastSubmittedCode) { showToast('Chưa có mã nào để chụp lại.', 'warn'); return; }
+      if (!lastSubmittedCode) return;
       processIncomingCode(lastSubmittedCode, 'MANUAL_SHOT', true);
     }
 
     function renderKPIs() {
-      const pending = queue.filter(x => x.status === 'pending').length;
-      const failed = queue.filter(x => x.status === 'failed').length;
-      const ok = doneRows.filter(x => x.status === 'ok').length;
+      var pending = queue.filter(function(x) { return x.status === 'pending'; }).length;
+      var failed = queue.filter(function(x) { return x.status === 'failed'; }).length;
+      var ok = doneRows.filter(function(x) { return x.status === 'ok'; }).length;
       document.getElementById('kpiOk').textContent = ok;
       document.getElementById('kpiPending').textContent = pending;
       document.getElementById('kpiFailed').textContent = failed;
       if (pending === 0 && failed === 0) {
-        queueBadgeEl.style.color = '#166534';
-        queueBadgeEl.textContent = '☁️ Đã đồng bộ';
+        queueBadgeEl.style.color = '#166534'; queueBadgeEl.textContent = '☁️ Đã đồng bộ';
       } else {
         queueBadgeEl.style.color = failed > 0 ? '#b91c1c' : '#b45309';
-        queueBadgeEl.textContent = `📤 Chờ: ${pending} | Lỗi: ${failed}`;
+        queueBadgeEl.textContent = '📤 Chờ: ' + pending + ' | Lỗi: ' + failed;
       }
     }
 
     function renderRows() {
-      const kw = (document.getElementById('filterInput').value || '').trim().toUpperCase();
-      const body = document.getElementById('rowsBody');
-      const list = kw ? doneRows.filter(r => String(r.code).toUpperCase().includes(kw)) : doneRows;
+      var kw = (document.getElementById('filterInput').value || '').trim().toUpperCase();
+      var body = document.getElementById('rowsBody');
+      var list = kw ? doneRows.filter(function(r) { return String(r.code).toUpperCase().indexOf(kw) !== -1; }) : doneRows;
       if (!list.length) {
         body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px;">Chưa có dữ liệu quét.</td></tr>';
         return;
       }
-      body.innerHTML = list.map(r => {
-        const imgCell = r.photoUrl
-          ? `<a href="${r.photoUrl}" target="_blank" style="color:#2563eb;font-weight:700;">Xem ảnh</a>`
-          : (r.thumb ? `<img class="thumb" src="${r.thumb}" onclick="showPreview('${r.thumb}', '#${r.code}')" />` : '—');
-        const actionCell = r.status === 'failed'
-          ? `<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne('${r.id}')">Gửi lại</button>`
+      body.innerHTML = list.map(function(r) {
+        var imgCell = r.photoUrl
+          ? '<a href="' + r.photoUrl + '" target="_blank" style="color:#2563eb;font-weight:700;">Xem ảnh</a>'
+          : (r.thumb ? '<img class="thumb" src="' + r.thumb + '" onclick="showPreview(\'' + r.thumb + '\', \'#' + r.code + '\')" />' : '—');
+        var actionCell = r.status === 'failed'
+          ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
           : '';
-        return `<tr>
-          <td>${r.timeStr || ''}</td>
-          <td><b>#${r.code}</b></td>
-          <td>${r.source || ''}</td>
-          <td>${imgCell}</td>
-          <td><span class="pill ${r.status}">${r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')}</span></td>
-          <td>${actionCell}</td>
-        </tr>`;
+        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + (r.source || '') + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
     }
 
+    // --- GIỮ NGUYÊN LOGIC CAMERA CỦA PROGRESS.HTML ---
     function toggleCamera() { isCameraRunning ? stopCamera() : startCamera(); }
-
-    async function tryStartWithArg(camArg, constraints) {
-      const opts = { useBarCodeDetectorIfSupported: true, verbose: false };
-      if (SUPPORTED_FORMATS.length) opts.formatsToSupport = SUPPORTED_FORMATS;
-      if (!html5QrCode) html5QrCode = new Html5Qrcode('cameraView', opts);
-
-      await html5QrCode.start(
-        camArg,
-        {
-          fps: 25,
-          qrbox: (w, h) => ({ width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) }),
-          videoConstraints: constraints
-        },
-        (decodedText) => processIncomingCode(decodedText, 'PHONE_CAM', false),
-        () => {}
-      );
-    }
-
-    async function startCamera() {
-      if (isStartingCamera || isCameraRunning) return;
-      if (typeof Html5Qrcode === 'undefined') { alert('Chưa tải được thư viện quét.'); return; }
-      isStartingCamera = true;
-      stopGunStream();
-
-      const overlay = document.getElementById('cameraOverlay');
+    function startCamera() {
+      if (typeof Html5Qrcode === "undefined") { alert('Thư viện quét camera chưa tải được.'); return; }
+      var overlay = document.getElementById('cameraOverlay');
       overlay.style.display = 'flex';
       isFlashOn = false;
       flashBtnEl.style.display = 'none';
       flashBtnEl.classList.remove('active');
+      flashBtnEl.innerText = '🔦 Đèn';
 
-      const mobile = isMobileDevice();
-      const candidates = [];
-
-      if (mobile) {
-        await refreshCameraDevices();
-        if (mobileRearCams[mobileCamIdx]) {
-          candidates.push({ arg: { deviceId: { exact: mobileRearCams[mobileCamIdx].deviceId } }, vc: { width: { ideal: 1280 }, height: { ideal: 720 } } });
-        }
-        candidates.push({ arg: { facingMode: { exact: 'environment' } }, vc: { facingMode: { exact: 'environment' } } });
-        candidates.push({ arg: { facingMode: 'environment' }, vc: { facingMode: 'environment' } });
-      } else {
-        const savedId = camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '';
-        if (savedId) candidates.push({ arg: { deviceId: { exact: savedId } }, vc: { width: { ideal: 1280 }, height: { ideal: 720 } } });
-        candidates.push({ arg: { facingMode: 'user' }, vc: { width: { ideal: 1280 }, height: { ideal: 720 } } });
-        candidates.push({ arg: { facingMode: 'user' }, vc: {} });
+      if (isMobileDevice()) {
+        try { overlay.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
       }
 
-      let lastErr = null;
-      let started = false;
-      for (let i = 0; i < candidates.length; i++) {
+      if (!html5QrCode) {
+        var qrOpts = { useBarCodeDetectorIfSupported: true, verbose: false };
+        if (SUPPORTED_FORMATS.length > 0) qrOpts.formatsToSupport = SUPPORTED_FORMATS;
+        html5QrCode = new Html5Qrcode("cameraView", qrOpts);
+      }
+
+      var config = {
+        fps: 25,
+        qrbox: function(w, h) {
+          return { width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) };
+        },
+        videoConstraints: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
+      };
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        function(decodedText) { processIncomingCode(decodedText, 'PHONE_CAM', false); },
+        function() {}
+      ).then(function() {
+        isCameraRunning = true;
+        document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
         try {
-          await tryStartWithArg(candidates[i].arg, candidates[i].vc);
-          started = true;
-          break;
-        } catch (err) {
-          lastErr = err;
-          try { await html5QrCode.stop(); } catch (_) {}
-        }
-      }
-
-      isStartingCamera = false;
-      if (!started) {
-        await stopCamera();
-        const msg = String(lastErr || '');
-        if (msg.indexOf('NotReadableError') !== -1) {
-          showToast('⚠️ Camera đang bị ứng dụng/tab khác khóa (Zoom, Zalo, OBS, hoặc tab quét cũ). Hãy đóng các app dùng cam rồi bấm lại.', 'err');
-        } else {
-          alert('Không mở được Camera (' + msg + ').');
-        }
-        return;
-      }
-
-      isCameraRunning = true;
-      document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
-      await refreshCameraDevices();
-      try {
-        const caps = html5QrCode.getRunningTrackCapabilities();
-        if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
-          html5QrCode.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-        }
-        if (caps && caps.torch) flashBtnEl.style.display = 'inline-flex';
-      } catch (_) {}
-    }
-
-    async function switchMobileRearCamera() {
-      if (!isMobileDevice()) return;
-      await refreshCameraDevices();
-      if (!mobileRearCams.length) return;
-      mobileCamIdx = (mobileCamIdx + 1) % mobileRearCams.length;
-      if (isCameraRunning) {
-        await stopCamera();
-        setTimeout(startCamera, 200);
-      }
+          var caps = html5QrCode.getRunningTrackCapabilities();
+          var adv = [];
+          if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) adv.push({ focusMode: 'continuous' });
+          if (adv.length) html5QrCode.applyVideoConstraints({ advanced: adv }).catch(function() {});
+          if (caps && caps.torch) flashBtnEl.style.display = 'inline-flex';
+        } catch (e) {}
+      }).catch(function(err) {
+        stopCamera();
+        alert('Không mở được Camera (' + err + ').');
+      });
     }
 
     function toggleFlash() {
       if (!html5QrCode || !isCameraRunning) return;
       isFlashOn = !isFlashOn;
-      html5QrCode.applyVideoConstraints({ advanced: [{ torch: isFlashOn }] }).then(() => {
+      html5QrCode.applyVideoConstraints({ advanced: [{ torch: isFlashOn }] }).then(function() {
         flashBtnEl.classList.toggle('active', isFlashOn);
         flashBtnEl.innerText = isFlashOn ? '💡 Tắt đèn' : '🔦 Đèn';
-      }).catch(() => { isFlashOn = false; });
+      }).catch(function() {
+        isFlashOn = false;
+        flashBtnEl.classList.remove('active');
+        flashBtnEl.innerText = '🔦 Đèn';
+      });
     }
 
-    async function stopCamera() {
-      const overlay = document.getElementById('cameraOverlay');
+    function stopCamera() {
+      var overlay = document.getElementById('cameraOverlay');
       isFlashOn = false;
       flashBtnEl.style.display = 'none';
+      flashBtnEl.classList.remove('active');
+      flashBtnEl.innerText = '🔦 Đèn';
       if (html5QrCode && isCameraRunning) {
-        try { await html5QrCode.stop(); } catch (_) {}
+        html5QrCode.stop().catch(function() {}).finally(function() {
+          isCameraRunning = false;
+          overlay.style.display = 'none';
+          document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
+        });
+      } else {
+        overlay.style.display = 'none';
+        isCameraRunning = false;
+        document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
       }
-      isCameraRunning = false;
-      overlay.style.display = 'none';
-      document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
-      safeFocusInput();
     }
 
-    inputEl.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleManualSubmit(); });
-    window.addEventListener('online', () => pumpQueue());
-    window.addEventListener('beforeunload', () => stopGunStream());
-    window.addEventListener('load', () => {
-      renderKPIs();
-      renderRows();
-      refreshCameraDevices();
-      safeFocusInput();
-      if (queue.some(x => x.status === 'pending')) pumpQueue();
+    inputEl.addEventListener('keypress', function(e) { if (e.key === 'Enter') handleManualSubmit(); });
+    window.addEventListener('online', function() { pumpQueue(); });
+    window.addEventListener('load', function() {
+      renderKPIs(); renderRows(); safeFocusInput();
+      if (queue.some(function(x) { return x.status === 'pending'; })) pumpQueue();
     });
   </script>
 </body>
