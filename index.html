@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NTH Scan + Photo</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 16px auto; padding: 0 12px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+    input, button { padding: 10px; font-size: 15px; border-radius: 8px; border: 1px solid #cbd5e1; }
+    #gunInput { flex: 1; min-width: 210px; font-weight: 600; }
+    button.primary { background: #0f172a; color: #fff; border: none; cursor: pointer; }
+    button.warn { background: #b91c1c; color: #fff; border: none; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    video, #reader { width: 100%; border-radius: 10px; background: #000; min-height: 180px; }
+    #preview { width: 100%; max-height: 190px; object-fit: contain; border-radius: 8px; border: 1px solid #e2e8f0; display: none; }
+    .badge { padding: 4px 10px; border-radius: 999px; background: #f1f5f9; font-size: 13px; font-weight: 600; }
+    .log { margin-top: 12px; font-size: 14px; max-height: 280px; overflow-y: auto; }
+    .item { padding: 8px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 8px; }
+    .ok { color: #047857; } .err { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h2>NTH Scan + Photo</h2>
+
+  <div class="row">
+    <input id="operator" placeholder="Người quét / Tổ (vd: UV - Ca đêm)" style="flex:1" />
+    <label><input type="checkbox" id="autoPhoto" checked /> Tự chụp ảnh</label>
+  </div>
+
+  <div class="row">
+    <input id="gunInput" placeholder="Bắn mã bằng súng (Enter) hoặc gõ mã..." autofocus />
+    <button class="primary" onclick="submitCode(gunInput.value, 'GUN_HID')">Gửi</button>
+  </div>
+
+  <div class="row">
+    <button onclick="openShotCam()">Bật Webcam chụp</button>
+    <button onclick="closeShotCam()">Tắt Webcam</button>
+    <button onclick="startQrCam()">Mở Cam quét QR</button>
+    <button onclick="stopQrCam()">Tắt Cam QR</button>
+    <button onclick="manualShot()">Chụp lại mã cuối</button>
+  </div>
+
+  <div class="row">
+    <span class="badge" id="queueBadge">Chờ gửi: 0 | Lỗi: 0</span>
+    <button class="warn" id="retryBtn" onclick="retryFailed()">Gửi lại mã lỗi</button>
+    <button onclick="clearFailed()">Xóa lỗi cũ</button>
+  </div>
+
+  <div class="grid">
+    <div>
+      <small>Webcam / Camera chụp ảnh</small>
+      <video id="camShot" autoplay playsinline muted></video>
+    </div>
+    <div>
+      <small>Camera quét mã (điện thoại)</small>
+      <div id="reader"></div>
+    </div>
+  </div>
+
+  <img id="preview" alt="Ảnh vừa chụp" style="margin-top:10px" />
+  <div id="status" class="log" style="max-height:none">Sẵn sàng nhận súng bắn mã...</div>
+  <div id="history" class="log"></div>
+
+  <script>
+    const CONFIG = {
+      endpoint: 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec',
+      secret: 'NTH_SCAN_PHOTO_2026',
+      storageKey: 'NTH_SCAN_PHOTO_QUEUE_V1',
+      cooldownMs: 2500,
+      maxWidth: 1280,
+      jpegQuality: 0.72,
+      maxRetries: 5,
+      maxStoredItems: 200
+    };
+
+    let shotStream = null;
+    let qrScanner = null;
+    let lastCode = '';
+    let lastTime = 0;
+    let lastSubmittedCode = '';
+    let sending = false;
+    let queue = loadQueue();
+
+    const gunInput = document.getElementById('gunInput');
+    const statusEl = document.getElementById('status');
+    const historyEl = document.getElementById('history');
+    const queueBadge = document.getElementById('queueBadge');
+    const camShot = document.getElementById('camShot');
+
+    function loadQueue() {
+      try {
+        const raw = localStorage.getItem(CONFIG.storageKey);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveQueue() {
+      try {
+        if (queue.length > CONFIG.maxStoredItems) {
+          queue = queue.slice(-CONFIG.maxStoredItems);
+        }
+        localStorage.setItem(CONFIG.storageKey, JSON.stringify(queue));
+      } catch (_) {
+        for (let i = 0; i < queue.length; i++) {
+          if (queue[i].imageBase64) {
+            queue[i].imageBase64 = '';
+            queue[i].note = ((queue[i].note || '') + ' [DROP_IMG_QUOTA]').trim();
+            try {
+              localStorage.setItem(CONFIG.storageKey, JSON.stringify(queue));
+              break;
+            } catch (__) {}
+          }
+        }
+      }
+      updateBadge();
+    }
+
+    function updateBadge() {
+      const pendingCount = queue.filter(x => x.status === 'pending').length;
+      const failedCount = queue.filter(x => x.status === 'failed').length;
+      queueBadge.textContent = `Chờ gửi: ${pendingCount} | Lỗi: ${failedCount}`;
+    }
+
+    function keepFocus() {
+      if (document.activeElement !== document.getElementById('operator')) {
+        gunInput.focus();
+      }
+    }
+
+    gunInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = gunInput.value.trim();
+        gunInput.value = '';
+        if (val) submitCode(val, 'GUN_HID');
+        keepFocus();
+      }
+    });
+
+    async function openShotCam() {
+      if (shotStream) return;
+      shotStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      camShot.srcObject = shotStream;
+      statusEl.textContent = 'Đã bật Webcam chụp ảnh.';
+    }
+
+    function closeShotCam() {
+      if (!shotStream) return;
+      shotStream.getTracks().forEach(t => t.stop());
+      shotStream = null;
+      camShot.srcObject = null;
+    }
+
+    function captureFromVideo(video) {
+      if (!video || !video.videoWidth) return '';
+      const scale = Math.min(1, CONFIG.maxWidth / video.videoWidth);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', CONFIG.jpegQuality);
+    }
+
+    function captureBestFrame() {
+      const shotFrame = captureFromVideo(camShot);
+      if (shotFrame) return shotFrame;
+      const qrVideo = document.querySelector('#reader video');
+      return captureFromVideo(qrVideo);
+    }
+
+    function submitCode(code, source, forcePhoto = false) {
+      const clean = String(code || '').trim();
+      if (!clean) return;
+      const now = Date.now();
+      if (!forcePhoto && clean === lastCode && (now - lastTime) < CONFIG.cooldownMs) {
+        statusEl.innerHTML = `<span class="err">Bỏ qua bắn trùng: ${clean}</span>`;
+        return;
+      }
+      lastCode = clean;
+      lastTime = now;
+      lastSubmittedCode = clean;
+
+      const needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
+      const imageBase64 = needPhoto ? captureBestFrame() : '';
+
+      if (imageBase64) {
+        const img = document.getElementById('preview');
+        img.src = imageBase64;
+        img.style.display = 'block';
+      }
+
+      const item = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: new Date().toISOString(),
+        secret: CONFIG.secret,
+        code: clean,
+        source,
+        operator: document.getElementById('operator').value.trim(),
+        imageBase64,
+        note: '',
+        retries: 0,
+        status: 'pending',
+        lastError: ''
+      };
+
+      queue.push(item);
+      saveQueue();
+      pumpQueue();
+    }
+
+    function retryFailed() {
+      let changed = 0;
+      queue.forEach(item => {
+        if (item.status === 'failed') {
+          item.status = 'pending';
+          item.retries = 0;
+          item.lastError = '';
+          changed++;
+        }
+      });
+      if (changed > 0) {
+        saveQueue();
+        statusEl.textContent = `Đang gửi lại ${changed} mã lỗi...`;
+        pumpQueue();
+      } else {
+        statusEl.textContent = 'Không có mã lỗi nào cần gửi lại.';
+      }
+    }
+
+    function clearFailed() {
+      queue = queue.filter(item => item.status !== 'failed');
+      saveQueue();
+      statusEl.textContent = 'Đã xóa danh sách mã lỗi khỏi hàng đợi.';
+    }
+
+    async function pumpQueue() {
+      if (sending) return;
+      const nextItem = queue.find(x => x.status === 'pending');
+      if (!nextItem) {
+        updateBadge();
+        return;
+      }
+
+      sending = true;
+      const pendingLeft = queue.filter(x => x.status === 'pending').length;
+      statusEl.textContent = `Đang gửi (${pendingLeft} chờ): ${nextItem.code}...`;
+
+      try {
+        const res = await fetch(CONFIG.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            secret: nextItem.secret,
+            code: nextItem.code,
+            source: nextItem.source,
+            operator: nextItem.operator,
+            imageBase64: nextItem.imageBase64,
+            note: nextItem.note
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'SERVER_ERR');
+
+        queue = queue.filter(x => x.id !== nextItem.id);
+        saveQueue();
+        prependHistory(nextItem.code, nextItem.source, data.photoUrl, true, '');
+        statusEl.innerHTML = `<span class="ok">OK: ${nextItem.code}</span>`;
+      } catch (err) {
+        nextItem.retries = (nextItem.retries || 0) + 1;
+        nextItem.lastError = String(err && err.message ? err.message : err);
+        nextItem.status = nextItem.retries >= CONFIG.maxRetries ? 'failed' : 'pending';
+        saveQueue();
+
+        prependHistory(nextItem.code, nextItem.source, '', false, nextItem.lastError);
+        statusEl.innerHTML = `<span class="err">Lỗi ${nextItem.code} (lần ${nextItem.retries}/${CONFIG.maxRetries}): ${nextItem.lastError}</span>`;
+
+        if (nextItem.status === 'pending') {
+          sending = false;
+          setTimeout(pumpQueue, 3000);
+          return;
+        }
+      } finally {
+        sending = false;
+      }
+
+      if (queue.some(x => x.status === 'pending')) {
+        pumpQueue();
+      }
+    }
+
+    function prependHistory(code, source, url, ok, errMsg) {
+      const div = document.createElement('div');
+      div.className = 'item';
+      const link = url ? `<a href="${url}" target="_blank">Ảnh</a>` : 'Không ảnh';
+      const right = ok ? `<span class="ok">${link}</span>` : `<span class="err">Lỗi: ${errMsg}</span>`;
+      div.innerHTML = `<span><b>${code}</b> <small>(${source})</small></span>${right}`;
+      historyEl.prepend(div);
+    }
+
+    function manualShot() {
+      if (!lastSubmittedCode) return;
+      submitCode(lastSubmittedCode, 'MANUAL_SHOT', true);
+    }
+
+    async function startQrCam() {
+      if (qrScanner) return;
+      qrScanner = new Html5Qrcode('reader');
+      await qrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: { width: 220, height: 220 } },
+        (decoded) => submitCode(decoded, 'PHONE_CAM')
+      );
+    }
+
+    async function stopQrCam() {
+      if (!qrScanner) return;
+      await qrScanner.stop();
+      qrScanner.clear();
+      qrScanner = null;
+    }
+
+    window.addEventListener('online', () => {
+      statusEl.textContent = 'Có mạng lại — đang gửi hàng đợi...';
+      pumpQueue();
+    });
+
+    window.addEventListener('load', () => {
+      keepFocus();
+      updateBadge();
+      if (queue.some(x => x.status === 'pending')) {
+        pumpQueue();
+      }
+    });
+  </script>
+</body>
+</html>
