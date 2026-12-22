@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.7)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.1)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -159,8 +159,6 @@
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .preview-stage { height: 220px; flex: none; }
       .table-wrap { max-height: 55vh; }
-      #cameraView { min-height: 190px; max-height: 52vh; overflow: hidden; }
-      .cam-live-badge { top: 44px; }
     }
   </style>
 </head>
@@ -174,7 +172,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.7</span>
+              <span class="ver-pill">v1.6.1</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -190,7 +188,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.7</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.1</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -201,7 +199,7 @@
           <div id="scanHintText" class="scan-hint">Đưa mã vạch / QR vào khung sáng</div>
           <div class="cam-controls">
             <button id="flashBtn" class="btn btn-flash" style="display:none;" onclick="toggleFlash()">🔦 Đèn</button>
-            <button class="btn btn-stage-go" onclick="handleManualSubmit()">✅ Ghi</button>
+            <button class="btn btn-stage-go" onclick="handleManualSubmit()">✅ Ghi ngay</button>
             <button class="btn btn-wide" style="margin:0;" onclick="triggerWidePhoto()">📸 Ảnh lớn</button>
             <button class="btn btn-danger" onclick="stopCamera()">✖ Đóng</button>
           </div>
@@ -209,14 +207,14 @@
 
         <input type="text" id="orderInput" class="input-box" placeholder="⚡ Bắn mã súng (Enter) hoặc gõ mã..." autocomplete="off" autofocus>
 
-        <div id="bottomActionGroup" class="btn-group">
+        <div class="btn-group">
           <button class="btn btn-stage-go" onclick="handleManualSubmit()">✅ Ghi ngay</button>
           <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
           <button class="btn btn-snap" onclick="manualReshot()">📸 Chụp lại</button>
         </div>
 
         <input type="file" id="widePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleWidePhoto(event)">
-        <button id="bottomWideBtn" class="btn btn-wide" onclick="triggerWidePhoto()">📸 Chụp ảnh lớn (Toàn cảnh SP)</button>
+        <button class="btn btn-wide" onclick="triggerWidePhoto()">📸 Chụp ảnh lớn (Toàn cảnh SP)</button>
 
         <div class="options-row">
           <label><input type="checkbox" id="autoPhoto" checked> Tự chụp ảnh</label>
@@ -274,7 +272,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.7';
+    var APP_VERSION = 'v1.6.1';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -340,13 +338,6 @@
       try { localStorage.setItem(DONE_KEY, JSON.stringify(doneRows.slice(0, 120))); } catch (e) {}
       renderKPIs();
       renderRows();
-    }
-
-    function syncActionButtonsForCamera(running) {
-      var bottomGroup = document.getElementById('bottomActionGroup');
-      var wideBtn = document.getElementById('bottomWideBtn');
-      if (bottomGroup) bottomGroup.style.display = running ? 'none' : 'flex';
-      if (wideBtn) wideBtn.style.display = running ? 'none' : 'inline-flex';
     }
 
     function renderTargetOptions(list) {
@@ -445,7 +436,7 @@
       if (label) { meta.textContent = label; meta.style.display = 'block'; }
     }
 
-    function enqueuePhotoForCode(code, source, imageBase64, labelPrefix, photoOnly) {
+    function enqueuePhotoForCode(code, source, imageBase64, labelPrefix) {
       var t = activeTarget || targets[0];
       var timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
       var id = Date.now() + '_' + Math.random().toString(36).substr(2, 5);
@@ -453,12 +444,11 @@
 
       if (imageBase64) showPreview(imageBase64, '#' + code + ' • ' + (labelPrefix || targetTag) + ' • ' + timeStr);
       document.getElementById('kpiLast').textContent = code;
-      showToast(photoOnly ? ('📸 Đã chụp ảnh lớn cho #' + code + ' (không ghi trùng mã)') : ('⚡ Đã nhận #' + code + ' → ' + targetTag), 'ok');
+      showToast('⚡ Đã nhận #' + code + ' → ' + targetTag, 'ok');
 
       var item = {
         id: id, timeStr: timeStr, secret: SECRET, code: code, source: source,
         operator: operatorEl.value.trim(), imageBase64: imageBase64,
-        photoOnly: !!photoOnly,
         thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
         targetId: t ? t.id : '',
         targetLabel: t ? t.label : '',
@@ -470,8 +460,7 @@
       queue.push(item);
       upsertDone({
         id: id, timeStr: timeStr, code: code, source: source,
-        targetTag: photoOnly ? (targetTag + ' • ẢNH') : targetTag,
-        thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
+        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
       });
       saveState();
       pumpQueue();
@@ -498,7 +487,7 @@
       var needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
       var imageBase64 = needPhoto ? captureFrameFromCameraView() : '';
       var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
-      enqueuePhotoForCode(cleanCode, src, imageBase64, src, false);
+      enqueuePhotoForCode(cleanCode, src, imageBase64, src);
     }
 
     function triggerWidePhoto() {
@@ -525,7 +514,7 @@
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           var dataUrl = c.toDataURL('image/jpeg', 0.85);
           playBeep(true);
-          enqueuePhotoForCode(lastSubmittedCode, 'WIDE_SHOT', dataUrl, 'ẢNH LỚN', true);
+          enqueuePhotoForCode(lastSubmittedCode, 'WIDE_SHOT', dataUrl, 'ẢNH LỚN');
         };
         img.src = reader.result;
       };
@@ -551,7 +540,6 @@
           body: JSON.stringify({
             secret: next.secret, code: next.code, source: next.source,
             operator: next.operator, imageBase64: next.imageBase64,
-            photoOnly: !!next.photoOnly,
             targetLabel: next.targetLabel || '',
             spreadsheetId: next.spreadsheetId || '',
             scanSheet: next.scanSheet || 'SCAN',
@@ -568,7 +556,7 @@
           scanDate: data.scanDate || '',
           error: ''
         });
-        showToast('✅ Đã lưu #' + next.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ', C=' + (data.scanDate || '') + ')') : ' (ảnh bổ sung)'), 'ok');
+        showToast('✅ Đã lưu #' + next.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ', C=' + (data.scanDate || '') + ')') : ''), 'ok');
       } catch (err) {
         next.retries = (next.retries || 0) + 1;
         next.error = String(err && err.message ? err.message : err);
@@ -610,7 +598,7 @@
     }
     function manualReshot() {
       if (!lastSubmittedCode) return;
-      enqueuePhotoForCode(lastSubmittedCode, 'MANUAL_SHOT', captureFrameFromCameraView(), 'CHỤP LẠI', true);
+      processIncomingCode(lastSubmittedCode, 'MANUAL_SHOT', true);
     }
 
     function renderKPIs() {
@@ -642,7 +630,7 @@
           : (r.thumb ? '<img class="thumb" src="' + r.thumb + '" onclick="showPreview(\'' + r.thumb + '\', \'#' + r.code + '\')" />' : '—');
         var actionCell = r.status === 'failed'
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
-          : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '<span style="color:#64748b;font-weight:600;">Ảnh</span>');
+          : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
         var dst = r.targetTag || r.source || '';
         return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
@@ -683,7 +671,6 @@
         function() {}
       ).then(function() {
         isCameraRunning = true;
-        syncActionButtonsForCamera(true);
         document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
         try {
           var caps = html5QrCode.getRunningTrackCapabilities();
@@ -720,14 +707,12 @@
       if (html5QrCode && isCameraRunning) {
         html5QrCode.stop().catch(function() {}).finally(function() {
           isCameraRunning = false;
-          syncActionButtonsForCamera(false);
           overlay.style.display = 'none';
           document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
         });
       } else {
         overlay.style.display = 'none';
         isCameraRunning = false;
-        syncActionButtonsForCamera(false);
         document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
       }
     }
