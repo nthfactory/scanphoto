@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.3)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.4)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -11,18 +11,9 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #eef2f6;
-      --surface: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #cbd5e1;
-      --navy: #1e293b;
-      --green: #059669;
-      --green-dark: #047857;
-      --teal: #0f766e;
-      --blue: #2563eb;
-      --amber: #d97706;
-      --red: #dc2626;
+      --bg: #eef2f6; --surface: #ffffff; --ink: #0f172a; --muted: #64748b;
+      --line: #cbd5e1; --navy: #1e293b; --green: #059669; --green-dark: #047857;
+      --teal: #0f766e; --blue: #2563eb; --red: #dc2626;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; }
     html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: var(--bg); color: var(--ink); }
@@ -47,11 +38,11 @@
 
     .card { background: var(--surface); border-radius: 10px; padding: 11px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05); border: 1px solid var(--line); width: 100%; }
 
-    .text-input {
+    .text-input, .select-box {
       width: 100%; padding: 8px 10px; font-size: 12px; border: 1.5px solid var(--line);
       border-radius: 8px; background: #fff; color: var(--ink); font-weight: 600; margin-bottom: 8px; outline: none;
     }
-    .text-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
+    .text-input:focus, .select-box:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
 
     .input-box {
       width: 100%; padding: 10px 11px; font-size: 13.5px; border: 2px solid var(--green);
@@ -94,9 +85,7 @@
     .btn {
       padding: 9px 7px; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700;
       border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-      transition: transform 0.06s ease, opacity 0.15s ease;
     }
-    .btn:active { transform: scale(0.98); }
     .btn-stage-go { flex: 1; background: var(--green); color: #fff; }
     .btn-stage-go:hover { background: var(--green-dark); }
     .btn-camera { flex: 1.15; background: var(--teal); color: #fff; }
@@ -129,7 +118,7 @@
     }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; flex-shrink: 0; }
     .kpi-card { background: #f8fafc; border: 1.5px solid var(--line); border-radius: 8px; padding: 7px 10px; }
-    .kpi-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.2px; }
+    .kpi-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
     .kpi-num { font-family: 'Montserrat', sans-serif; font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
     .kpi-card.ok { background: #f0fdf4; border-color: #86efac; } .kpi-card.ok .kpi-num { color: #15803d; }
     .kpi-card.warn { background: #fffbeb; border-color: #fcd34d; } .kpi-card.warn .kpi-num { color: #b45309; }
@@ -182,7 +171,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.3</span>
+              <span class="ver-pill">v1.4</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -190,11 +179,15 @@
       </div>
 
       <div class="card">
+        <select id="targetSelect" class="select-box" onchange="onTargetChange()">
+          <option value="">-- Đang tải danh sách link order... --</option>
+        </select>
+
         <input type="text" id="operatorInput" class="text-input" placeholder="Người quét / Tổ (vd: UV - Ca đêm)">
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.3</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.4</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -259,7 +252,7 @@
               <tr>
                 <th>Giờ</th>
                 <th>Mã</th>
-                <th>Nguồn</th>
+                <th>Đích / Cột</th>
                 <th>Ảnh</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
@@ -273,11 +266,20 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.3';
+    var APP_VERSION = 'v1.4';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
     var DONE_KEY = 'NTH_SCANPHOTO_DONE_V1';
+    var TARGET_KEY = 'NTH_SCANPHOTO_TARGET_V1';
+    var TARGETS_CACHE_KEY = 'NTH_SCANPHOTO_TARGETS_CACHE_V1';
+
+    var FALLBACK_TARGETS = [
+      { id: 'none', label: 'Mặc định (chỉ SCAN_LOG)', spreadsheetId: '', sheetName: 'SCAN_LOG', scanColumn: 'B' }
+    ];
+
+    var targets = FALLBACK_TARGETS.slice();
+    var activeTarget = targets[0];
 
     var html5QrCode = null;
     var isCameraRunning = false;
@@ -306,6 +308,7 @@
 
     var inputEl = document.getElementById('orderInput');
     var operatorEl = document.getElementById('operatorInput');
+    var targetSelectEl = document.getElementById('targetSelect');
     var flashBtnEl = document.getElementById('flashBtn');
     var queueBadgeEl = document.getElementById('queueBadgeText');
     var fastToastEl = document.getElementById('fastToast');
@@ -316,7 +319,7 @@
     }
     function safeFocusInput() {
       if (isMobileDevice() || isCameraRunning) return;
-      if (document.activeElement !== operatorEl && document.activeElement !== document.getElementById('filterInput')) {
+      if (document.activeElement !== operatorEl && document.activeElement !== document.getElementById('filterInput') && document.activeElement !== targetSelectEl) {
         try { inputEl.focus(); } catch (e) {}
       }
     }
@@ -329,6 +332,44 @@
       try { localStorage.setItem(DONE_KEY, JSON.stringify(doneRows.slice(0, 120))); } catch (e) {}
       renderKPIs();
       renderRows();
+    }
+
+    function renderTargetOptions(list) {
+      targets = (Array.isArray(list) && list.length) ? list : FALLBACK_TARGETS.slice();
+      var savedId = '';
+      try { savedId = localStorage.getItem(TARGET_KEY) || ''; } catch (e) {}
+
+      targetSelectEl.innerHTML = '';
+      targets.forEach(function(t) {
+        var opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.label + (t.spreadsheetId ? ' [' + (t.scanColumn || 'B') + ']' : '');
+        if (t.id === savedId) opt.selected = true;
+        targetSelectEl.appendChild(opt);
+      });
+      activeTarget = targets.find(function(t) { return t.id === targetSelectEl.value; }) || targets[0];
+    }
+
+    function onTargetChange() {
+      activeTarget = targets.find(function(t) { return t.id === targetSelectEl.value; }) || targets[0];
+      try { localStorage.setItem(TARGET_KEY, activeTarget.id); } catch (e) {}
+      showToast('📌 Đích quét: ' + activeTarget.label, 'ok');
+    }
+
+    function fetchTargetsFromSheet() {
+      var cbName = 'nthTargets_' + Date.now();
+      var s = document.createElement('script');
+      window[cbName] = function(res) {
+        delete window[cbName];
+        if (s.parentNode) s.parentNode.removeChild(s);
+        if (res && res.ok && Array.isArray(res.targets) && res.targets.length) {
+          try { localStorage.setItem(TARGETS_CACHE_KEY, JSON.stringify(res.targets)); } catch (e) {}
+          renderTargetOptions(res.targets);
+        }
+      };
+      var sep = ENDPOINT.indexOf('?') === -1 ? '?' : '&';
+      s.src = ENDPOINT + sep + 'action=getTargets&callback=' + cbName;
+      document.body.appendChild(s);
     }
 
     function playBeep(isOk) {
@@ -411,19 +452,29 @@
       var timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
       var id = now + '_' + Math.random().toString(36).substr(2, 5);
       var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
+      var t = activeTarget || targets[0];
+      var targetTag = t && t.spreadsheetId ? (t.label + ' [' + (t.scanColumn || 'B') + ']') : 'SCAN_LOG';
 
-      if (imageBase64) showPreview(imageBase64, '#' + cleanCode + ' • ' + src + ' • ' + timeStr);
+      if (imageBase64) showPreview(imageBase64, '#' + cleanCode + ' • ' + targetTag + ' • ' + timeStr);
       document.getElementById('kpiLast').textContent = cleanCode;
-      showToast('⚡ Đã nhận #' + cleanCode + ' (' + src + ') — đang đẩy nền...', 'ok');
+      showToast('⚡ Đã nhận #' + cleanCode + ' → ' + targetTag, 'ok');
 
       var item = {
         id: id, timeStr: timeStr, secret: SECRET, code: cleanCode, source: src,
         operator: operatorEl.value.trim(), imageBase64: imageBase64,
         thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
-        retries: 0, status: 'pending', photoUrl: '', error: ''
+        targetId: t ? t.id : '',
+        targetLabel: t ? t.label : '',
+        spreadsheetId: t ? t.spreadsheetId : '',
+        scanSheet: t ? t.sheetName : 'SCAN_LOG',
+        scanColumn: t ? t.scanColumn : 'B',
+        retries: 0, status: 'pending', photoUrl: '', scanCell: '', error: ''
       };
       queue.push(item);
-      upsertDone({ id: id, timeStr: timeStr, code: cleanCode, source: src, thumb: item.thumb, status: 'pending', photoUrl: '', error: '' });
+      upsertDone({
+        id: id, timeStr: timeStr, code: cleanCode, source: src,
+        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', error: ''
+      });
       saveState();
       pumpQueue();
       safeFocusInput();
@@ -447,14 +498,23 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             secret: next.secret, code: next.code, source: next.source,
-            operator: next.operator, imageBase64: next.imageBase64
+            operator: next.operator, imageBase64: next.imageBase64,
+            targetLabel: next.targetLabel || '',
+            spreadsheetId: next.spreadsheetId || '',
+            scanSheet: next.scanSheet || 'SCAN',
+            scanColumn: next.scanColumn || 'B'
           })
         });
         var data = await res.json();
         if (!data.ok) throw new Error(data.error || 'SERVER_ERR');
         queue = queue.filter(function(x) { return x.id !== next.id; });
-        upsertDone({ id: next.id, status: 'ok', photoUrl: data.photoUrl || '', error: '' });
-        showToast('✅ Đã lưu Sheet/Drive: #' + next.code, 'ok');
+        upsertDone({
+          id: next.id, status: 'ok',
+          photoUrl: data.photoUrl || '',
+          scanCell: data.scanCell || '',
+          error: ''
+        });
+        showToast('✅ Đã lưu #' + next.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ')') : ''), 'ok');
       } catch (err) {
         next.retries = (next.retries || 0) + 1;
         next.error = String(err && err.message ? err.message : err);
@@ -528,8 +588,9 @@
           : (r.thumb ? '<img class="thumb" src="' + r.thumb + '" onclick="showPreview(\'' + r.thumb + '\', \'#' + r.code + '\')" />' : '—');
         var actionCell = r.status === 'failed'
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
-          : '';
-        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + (r.source || '') + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
+          : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + '</span>' : '');
+        var dst = r.targetTag || r.source || '';
+        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
     }
 
@@ -620,7 +681,14 @@
       console.log('[NTH ScanPhoto] loaded', APP_VERSION);
       var vEl = document.getElementById('appVersionText');
       if (vEl) vEl.textContent = APP_VERSION;
+      try {
+        var cachedT = JSON.parse(localStorage.getItem(TARGETS_CACHE_KEY) || 'null');
+        renderTargetOptions(cachedT);
+      } catch (e) {
+        renderTargetOptions(null);
+      }
       renderKPIs(); renderRows(); safeFocusInput();
+      fetchTargetsFromSheet();
       if (queue.some(function(x) { return x.status === 'pending'; })) pumpQueue();
     });
   </script>
