@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.5)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -90,6 +90,7 @@
     .btn-stage-go:hover { background: var(--green-dark); }
     .btn-camera { flex: 1.15; background: var(--teal); color: #fff; }
     .btn-snap { flex: 0.8; background: #e2e8f0; color: #1e293b; border: 1px solid var(--line); }
+    .btn-wide { width: 100%; background: var(--blue); color: #fff; margin-bottom: 6px; }
     .btn-danger { background: var(--red); color: #fff; }
     .btn-flash { background: #f59e0b; color: #0f172a; }
     .btn-flash.active { background: #fef08a; }
@@ -171,7 +172,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.5</span>
+              <span class="ver-pill">v1.6</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -187,7 +188,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.5</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -209,6 +210,9 @@
           <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
           <button class="btn btn-snap" onclick="manualReshot()">📸 Chụp lại</button>
         </div>
+
+        <input type="file" id="widePhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleWidePhoto(event)">
+        <button class="btn btn-wide" onclick="triggerWidePhoto()">📸 Chụp ảnh lớn (Toàn cảnh SP)</button>
 
         <div class="options-row">
           <label><input type="checkbox" id="autoPhoto" checked> Tự chụp ảnh</label>
@@ -266,7 +270,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.5';
+    var APP_VERSION = 'v1.6';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -411,12 +415,12 @@
     function captureFrameFromCameraView() {
       var video = document.querySelector('#cameraView video');
       if (!video || !video.videoWidth) return '';
-      var scale = Math.min(1, 1024 / video.videoWidth);
+      var scale = Math.min(1, 1600 / video.videoWidth);
       var c = document.createElement('canvas');
       c.width = Math.round(video.videoWidth * scale);
       c.height = Math.round(video.videoHeight * scale);
       c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', 0.72);
+      return c.toDataURL('image/jpeg', 0.85);
     }
 
     function showPreview(src, label) {
@@ -428,6 +432,37 @@
       img.style.display = 'block';
       empty.style.display = 'none';
       if (label) { meta.textContent = label; meta.style.display = 'block'; }
+    }
+
+    function enqueuePhotoForCode(code, source, imageBase64, labelPrefix) {
+      var t = activeTarget || targets[0];
+      var timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      var id = Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      var targetTag = t && t.spreadsheetId ? (t.label + ' [' + (t.scanColumn || 'B') + ']') : 'SCAN_LOG';
+
+      if (imageBase64) showPreview(imageBase64, '#' + code + ' • ' + (labelPrefix || targetTag) + ' • ' + timeStr);
+      document.getElementById('kpiLast').textContent = code;
+      showToast('⚡ Đã nhận #' + code + ' → ' + targetTag, 'ok');
+
+      var item = {
+        id: id, timeStr: timeStr, secret: SECRET, code: code, source: source,
+        operator: operatorEl.value.trim(), imageBase64: imageBase64,
+        thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
+        targetId: t ? t.id : '',
+        targetLabel: t ? t.label : '',
+        spreadsheetId: t ? t.spreadsheetId : '',
+        scanSheet: t ? t.sheetName : 'SCAN_LOG',
+        scanColumn: t ? t.scanColumn : 'B',
+        retries: 0, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
+      };
+      queue.push(item);
+      upsertDone({
+        id: id, timeStr: timeStr, code: code, source: source,
+        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
+      });
+      saveState();
+      pumpQueue();
+      safeFocusInput();
     }
 
     function processIncomingCode(rawCode, source, forcePhoto) {
@@ -449,35 +484,39 @@
 
       var needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
       var imageBase64 = needPhoto ? captureFrameFromCameraView() : '';
-      var timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
-      var id = now + '_' + Math.random().toString(36).substr(2, 5);
       var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
-      var t = activeTarget || targets[0];
-      var targetTag = t && t.spreadsheetId ? (t.label + ' [' + (t.scanColumn || 'B') + ']') : 'SCAN_LOG';
+      enqueuePhotoForCode(cleanCode, src, imageBase64, src);
+    }
 
-      if (imageBase64) showPreview(imageBase64, '#' + cleanCode + ' • ' + targetTag + ' • ' + timeStr);
-      document.getElementById('kpiLast').textContent = cleanCode;
-      showToast('⚡ Đã nhận #' + cleanCode + ' → ' + targetTag, 'ok');
+    function triggerWidePhoto() {
+      if (!lastSubmittedCode) {
+        showToast('⚠️ Hãy quét hoặc bắn mã trước, rồi bấm Chụp ảnh lớn.', 'warn');
+        return;
+      }
+      var el = document.getElementById('widePhotoInput');
+      el.value = '';
+      el.click();
+    }
 
-      var item = {
-        id: id, timeStr: timeStr, secret: SECRET, code: cleanCode, source: src,
-        operator: operatorEl.value.trim(), imageBase64: imageBase64,
-        thumb: imageBase64 ? imageBase64.slice(0, 140000) : '',
-        targetId: t ? t.id : '',
-        targetLabel: t ? t.label : '',
-        spreadsheetId: t ? t.spreadsheetId : '',
-        scanSheet: t ? t.sheetName : 'SCAN_LOG',
-        scanColumn: t ? t.scanColumn : 'B',
-        retries: 0, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
+    function handleWidePhoto(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file || !lastSubmittedCode) return;
+      var reader = new FileReader();
+      reader.onload = function() {
+        var img = new Image();
+        img.onload = function() {
+          var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var dataUrl = c.toDataURL('image/jpeg', 0.85);
+          playBeep(true);
+          enqueuePhotoForCode(lastSubmittedCode, 'WIDE_SHOT', dataUrl, 'ẢNH LỚN');
+        };
+        img.src = reader.result;
       };
-      queue.push(item);
-      upsertDone({
-        id: id, timeStr: timeStr, code: cleanCode, source: src,
-        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
-      });
-      saveState();
-      pumpQueue();
-      safeFocusInput();
+      reader.readAsDataURL(file);
     }
 
     function upsertDone(row) {
