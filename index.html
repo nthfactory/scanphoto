@@ -14,7 +14,6 @@
     html, body { width: 100%; max-width: 100%; overflow-x: hidden; background-color: #f1f5f9; color: #0f172a; }
     body { padding: 10px; }
 
-    /* BỐ CỤC NGANG GIỐNG PROGRESS.HTML: 1/4 TRÁI | 3/4 PHẢI */
     .main-layout {
       display: flex; gap: 12px; align-items: stretch;
       width: 100%; min-height: calc(100vh - 20px);
@@ -28,7 +27,6 @@
       display: flex; flex-direction: column;
     }
 
-    /* Header */
     .header { background: #1e293b; color: #fff; padding: 10px 12px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
     .header-brand { display: flex; align-items: center; justify-content: center; gap: 10px; }
     .header-logo { height: 36px; width: auto; max-width: 100px; object-fit: contain; border-radius: 6px; background: #fff; padding: 3px 6px; }
@@ -37,12 +35,11 @@
 
     .card { background: #fff; border-radius: 10px; padding: 11px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); border: 1px solid #cbd5e1; width: 100%; }
 
-    /* Ô nhập & cấu hình */
-    .text-input {
+    .text-input, .select-box {
       width: 100%; padding: 8px 9px; font-size: 12px; border: 1.5px solid #cbd5e1;
       border-radius: 7px; background: #fff; color: #0f172a; font-weight: 600; margin-bottom: 8px; outline: none;
     }
-    .text-input:focus { border-color: #059669; }
+    .text-input:focus, .select-box:focus { border-color: #059669; }
 
     .input-box {
       width: 100%; padding: 9px 10px; font-size: 13.5px; border: 2px solid #059669;
@@ -56,7 +53,6 @@
     }
     .btn-link-sm { background: none; border: none; color: #2563eb; font-weight: 700; cursor: pointer; font-size: 11px; }
 
-    /* Camera quét liên tục (đúng cấu trúc progress.html) */
     #cameraOverlay {
       display: none; flex-direction: column;
       margin-bottom: 8px; border: 3px solid #059669; border-radius: 8px;
@@ -83,18 +79,6 @@
       padding: 5px; background: #1e293b; font-weight: 700;
     }
 
-    /* Webcam riêng cho súng bắn mã */
-    #shotCamBox {
-      display: none; margin-bottom: 8px; border: 2px solid #2563eb; border-radius: 8px;
-      overflow: hidden; background: #000; position: relative;
-    }
-    #camShot { width: 100%; max-height: 180px; object-fit: cover; display: block; }
-    .shot-badge {
-      position: absolute; top: 6px; left: 6px; background: rgba(37, 99, 235, 0.9);
-      color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
-    }
-
-    /* Nút thao tác */
     .btn-group { display: flex; gap: 5px; width: 100%; margin-bottom: 6px; }
     .btn {
       padding: 9px 6px; font-family: 'Montserrat', sans-serif; font-size: 11.5px; font-weight: 700;
@@ -102,7 +86,6 @@
     }
     .btn-stage-go { flex: 1; background: #059669; color: #fff; }
     .btn-camera { flex: 1.2; background: #0f766e; color: #fff; }
-    .btn-webcam { flex: 1; background: #2563eb; color: #fff; }
     .btn-snap { flex: 0.75; background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1; }
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-flash { background: #f59e0b; color: #0f172a; }
@@ -112,7 +95,6 @@
     .options-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #475569; margin-top: 4px; }
     .options-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 600; }
 
-    /* Thông báo tức thì */
     .fast-toast {
       display: none; margin-top: 8px; padding: 8px 9px; border-radius: 8px;
       font-size: 11.5px; font-weight: 700; line-height: 1.35;
@@ -122,7 +104,6 @@
     .fast-toast.warn-toast { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
     .fast-toast.err-toast { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
 
-    /* KHUNG 3/4 BÊN PHẢI */
     .right-control-card {
       background: #fff; border-radius: 10px; border: 1px solid #cbd5e1;
       padding: 10px 12px; width: 100%; flex: 1; display: flex; flex-direction: column;
@@ -145,7 +126,6 @@
     .kpi-card.warn { background: #fffbeb; border-color: #fcd34d; } .kpi-card.warn .kpi-num { color: #b45309; }
     .kpi-card.danger { background: #fef2f2; border-color: #fca5a5; } .kpi-card.danger .kpi-num { color: #b91c1c; }
 
-    /* Khung xem ảnh lớn vừa chụp */
     .preview-stage {
       flex: 0 0 38%; min-height: 180px; border: 1px solid #cbd5e1; border-radius: 8px;
       background: #0f172a; display: flex; align-items: center; justify-content: center;
@@ -158,7 +138,6 @@
       color: #fff; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 5px; display: none;
     }
 
-    /* Bảng lịch sử đồng bộ */
     .table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid #cbd5e1; border-radius: 8px; }
     .dash-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .dash-table th {
@@ -187,7 +166,6 @@
 <body>
 
   <div class="main-layout">
-    <!-- 1/4 BÊN TRÁI -->
     <div class="left-panel">
       <div class="header">
         <div class="header-brand">
@@ -202,12 +180,15 @@
       <div class="card">
         <input type="text" id="operatorInput" class="text-input" placeholder="Người quét / Tổ (vd: UV - Ca đêm)">
 
+        <select id="cameraDeviceSelect" class="select-box" style="display:none;" onchange="onSelectCameraDevice()">
+          <option value="">-- Camera mặc định --</option>
+        </select>
+
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
-        <!-- Camera quét mã (điện thoại) -->
         <div id="cameraOverlay">
           <div class="cam-live-badge">🔁 Đang quét liên tục</div>
           <div id="camFlashEffect" class="cam-flash-effect"></div>
@@ -219,21 +200,11 @@
           </div>
         </div>
 
-        <!-- Webcam riêng (khi dùng súng bắn mã trên PC) -->
-        <div id="shotCamBox">
-          <span class="shot-badge">Webcam chụp khi bắn súng</span>
-          <video id="camShot" autoplay playsinline muted></video>
-        </div>
-
-        <!-- Ô nhập cho súng bắn mã HID -->
         <input type="text" id="orderInput" class="input-box" placeholder="⚡ Bắn mã súng (Enter) hoặc gõ mã..." autocomplete="off" autofocus>
 
         <div class="btn-group">
           <button class="btn btn-stage-go" onclick="handleManualSubmit()">✅ Ghi ngay</button>
           <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
-        </div>
-        <div class="btn-group">
-          <button id="shotCamBtn" class="btn btn-webcam" onclick="toggleShotCam()">🎥 Webcam chụp</button>
           <button class="btn btn-snap" onclick="manualReshot()">📸 Chụp lại</button>
         </div>
 
@@ -248,7 +219,6 @@
       </div>
     </div>
 
-    <!-- 3/4 BÊN PHẢI -->
     <div class="right-panel">
       <div class="right-control-card">
         <div class="right-top-bar">
@@ -269,7 +239,7 @@
         </div>
 
         <div class="preview-stage">
-          <div class="preview-empty" id="previewEmpty">Chưa có ảnh nào — quét mã bằng camera hoặc bật Webcam rồi bắn súng.</div>
+          <div class="preview-empty" id="previewEmpty">Chưa có ảnh — quét mã bằng camera hoặc bắn súng để tự chụp & lưu.</div>
           <img id="previewImg" alt="Ảnh vừa chụp">
           <div class="preview-meta" id="previewMeta"></div>
         </div>
@@ -299,6 +269,7 @@
       secret: 'NTH_SCAN_PHOTO_2026',
       queueKey: 'NTH_SCANPHOTO_QUEUE_V1',
       doneKey: 'NTH_SCANPHOTO_DONE_V1',
+      camDeviceKey: 'NTH_SCANPHOTO_CAM_DEVICE_ID',
       cooldownMs: 1800,
       throttleMs: 250,
       maxShotWidth: 1024,
@@ -325,7 +296,8 @@
     let html5QrCode = null;
     let isCameraRunning = false;
     let isFlashOn = false;
-    let shotStream = null;
+    let gunStream = null;
+    let gunVideoEl = null;
     let lastScanCode = '';
     let lastScanTime = 0;
     let lastSubmittedCode = '';
@@ -336,11 +308,11 @@
 
     const inputEl = document.getElementById('orderInput');
     const operatorEl = document.getElementById('operatorInput');
+    const camSelectEl = document.getElementById('cameraDeviceSelect');
     const flashBtnEl = document.getElementById('flashBtn');
     const queueBadgeEl = document.getElementById('queueBadgeText');
     const fastToastEl = document.getElementById('fastToast');
     const fastToastTextEl = document.getElementById('fastToastText');
-    const camShot = document.getElementById('camShot');
 
     function isMobileDevice() {
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 960;
@@ -416,12 +388,83 @@
       return c.toDataURL('image/jpeg', CONFIG.jpegQuality);
     }
 
-    function captureBestFrame(source) {
-      if (source === 'PHONE_CAM') {
-        const qrVideo = document.querySelector('#cameraView video');
-        return captureFromVideo(qrVideo) || captureFromVideo(camShot);
+    async function refreshCameraDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d => d.kind === 'videoinput');
+        if (cams.length <= 1 && !isMobileDevice()) {
+          camSelectEl.style.display = cams.length === 1 ? 'block' : 'none';
+        } else if (cams.length > 0) {
+          camSelectEl.style.display = 'block';
+        }
+        const savedId = localStorage.getItem(CONFIG.camDeviceKey) || '';
+        camSelectEl.innerHTML = '<option value="">-- Camera tự động --</option>';
+        cams.forEach((cam, idx) => {
+          const opt = document.createElement('option');
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || `Camera ${idx + 1}`;
+          if (cam.deviceId === savedId) opt.selected = true;
+          camSelectEl.appendChild(opt);
+        });
+      } catch (_) {}
+    }
+
+    function onSelectCameraDevice() {
+      const devId = camSelectEl.value || '';
+      if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
+      else localStorage.removeItem(CONFIG.camDeviceKey);
+      if (gunStream) {
+        gunStream.getTracks().forEach(t => t.stop());
+        gunStream = null;
       }
-      return captureFromVideo(camShot) || captureFromVideo(document.querySelector('#cameraView video'));
+      if (isCameraRunning) {
+        stopCamera();
+        setTimeout(startCamera, 200);
+      }
+    }
+
+    async function ensureGunCameraStream() {
+      if (gunStream && gunStream.active) return gunVideoEl;
+      const savedId = camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '';
+      const constraints = {
+        video: savedId
+          ? { deviceId: { exact: savedId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : (isMobileDevice()
+              ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+              : { width: { ideal: 1280 }, height: { ideal: 720 } }),
+        audio: false
+      };
+      try {
+        gunStream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (_) {
+        gunStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      const track = gunStream.getVideoTracks()[0];
+      const devId = track && track.getSettings ? track.getSettings().deviceId : '';
+      if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
+
+      if (!gunVideoEl) {
+        gunVideoEl = document.createElement('video');
+        gunVideoEl.playsInline = true;
+        gunVideoEl.muted = true;
+      }
+      gunVideoEl.srcObject = gunStream;
+      await gunVideoEl.play().catch(() => {});
+      refreshCameraDevices();
+      return gunVideoEl;
+    }
+
+    async function captureBestFrame(source) {
+      const qrVideo = document.querySelector('#cameraView video');
+      if (qrVideo && qrVideo.videoWidth) return captureFromVideo(qrVideo);
+      if (source === 'PHONE_CAM') return '';
+      try {
+        const v = await ensureGunCameraStream();
+        return captureFromVideo(v);
+      } catch (_) {
+        return '';
+      }
     }
 
     function showPreview(src, label) {
@@ -435,7 +478,7 @@
       if (label) { meta.textContent = label; meta.style.display = 'block'; }
     }
 
-    function processIncomingCode(rawCode, source, forcePhoto) {
+    async function processIncomingCode(rawCode, source, forcePhoto) {
       const code = normalizeOrderCode(rawCode);
       if (!code) return;
       const now = Date.now();
@@ -453,7 +496,7 @@
       if (source === 'PHONE_CAM') flashCameraGreen();
 
       const needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
-      const imageBase64 = needPhoto ? captureBestFrame(source) : '';
+      const imageBase64 = needPhoto ? await captureBestFrame(source) : '';
       const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
       const id = `${now}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -598,7 +641,6 @@
       }).join('');
     }
 
-    // --- Camera quét liên tục (đúng cấu hình progress.html) ---
     function toggleCamera() { isCameraRunning ? stopCamera() : startCamera(); }
     function startCamera() {
       if (typeof Html5Qrcode === 'undefined') { alert('Chưa tải được thư viện quét.'); return; }
@@ -614,20 +656,23 @@
         html5QrCode = new Html5Qrcode('cameraView', opts);
       }
 
+      const savedId = camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '';
+      const camArg = savedId ? { deviceId: { exact: savedId } } : { facingMode: 'environment' };
       const config = {
         fps: 25,
         qrbox: (w, h) => ({ width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) }),
-        videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        videoConstraints: { width: { ideal: 1280 }, height: { ideal: 720 } }
       };
 
       html5QrCode.start(
-        { facingMode: 'environment' },
+        camArg,
         config,
         (decodedText) => processIncomingCode(decodedText, 'PHONE_CAM', false),
         () => {}
       ).then(() => {
         isCameraRunning = true;
         document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
+        refreshCameraDevices();
         try {
           const caps = html5QrCode.getRunningTrackCapabilities();
           if (caps && caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) {
@@ -667,36 +712,12 @@
       }
     }
 
-    // --- Webcam riêng cho súng bắn mã ---
-    async function toggleShotCam() {
-      const box = document.getElementById('shotCamBox');
-      const btn = document.getElementById('shotCamBtn');
-      if (shotStream) {
-        shotStream.getTracks().forEach(t => t.stop());
-        shotStream = null;
-        camShot.srcObject = null;
-        box.style.display = 'none';
-        btn.innerText = '🎥 Webcam chụp';
-        return;
-      }
-      try {
-        shotStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-          audio: false
-        });
-        camShot.srcObject = shotStream;
-        box.style.display = 'block';
-        btn.innerText = '✖ Tắt Webcam';
-      } catch (err) {
-        alert('Không mở được Webcam (' + err + ').');
-      }
-    }
-
     inputEl.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleManualSubmit(); });
     window.addEventListener('online', () => pumpQueue());
     window.addEventListener('load', () => {
       renderKPIs();
       renderRows();
+      refreshCameraDevices();
       safeFocusInput();
       if (queue.some(x => x.status === 'pending')) pumpQueue();
     });
