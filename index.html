@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.4)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.5)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -171,7 +171,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.4</span>
+              <span class="ver-pill">v1.5</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -187,7 +187,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.4</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.5</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -266,7 +266,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.4';
+    var APP_VERSION = 'v1.5';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -343,7 +343,7 @@
       targets.forEach(function(t) {
         var opt = document.createElement('option');
         opt.value = t.id;
-        opt.textContent = t.label + (t.spreadsheetId ? ' [' + (t.scanColumn || 'B') + ']' : '');
+        opt.textContent = t.label + (t.spreadsheetId ? ' [' + (t.scanColumn || 'B') + ' + C]' : '');
         if (t.id === savedId) opt.selected = true;
         targetSelectEl.appendChild(opt);
       });
@@ -468,12 +468,12 @@
         spreadsheetId: t ? t.spreadsheetId : '',
         scanSheet: t ? t.sheetName : 'SCAN_LOG',
         scanColumn: t ? t.scanColumn : 'B',
-        retries: 0, status: 'pending', photoUrl: '', scanCell: '', error: ''
+        retries: 0, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
       };
       queue.push(item);
       upsertDone({
         id: id, timeStr: timeStr, code: cleanCode, source: src,
-        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', error: ''
+        targetTag: targetTag, thumb: item.thumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
       });
       saveState();
       pumpQueue();
@@ -512,9 +512,10 @@
           id: next.id, status: 'ok',
           photoUrl: data.photoUrl || '',
           scanCell: data.scanCell || '',
+          scanDate: data.scanDate || '',
           error: ''
         });
-        showToast('✅ Đã lưu #' + next.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ')') : ''), 'ok');
+        showToast('✅ Đã lưu #' + next.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ', C=' + (data.scanDate || '') + ')') : ''), 'ok');
       } catch (err) {
         next.retries = (next.retries || 0) + 1;
         next.error = String(err && err.message ? err.message : err);
@@ -588,7 +589,7 @@
           : (r.thumb ? '<img class="thumb" src="' + r.thumb + '" onclick="showPreview(\'' + r.thumb + '\', \'#' + r.code + '\')" />' : '—');
         var actionCell = r.status === 'failed'
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
-          : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + '</span>' : '');
+          : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
         var dst = r.targetTag || r.source || '';
         return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
