@@ -181,7 +181,7 @@
         <input type="text" id="operatorInput" class="text-input" placeholder="Người quét / Tổ (vd: UV - Ca đêm)">
 
         <select id="cameraDeviceSelect" class="select-box" style="display:none;" onchange="onSelectCameraDevice()">
-          <option value="">-- Camera mặc định --</option>
+          <option value="">-- Camera máy tính --</option>
         </select>
 
         <div class="status-strip">
@@ -269,7 +269,7 @@
       secret: 'NTH_SCAN_PHOTO_2026',
       queueKey: 'NTH_SCANPHOTO_QUEUE_V1',
       doneKey: 'NTH_SCANPHOTO_DONE_V1',
-      camDeviceKey: 'NTH_SCANPHOTO_CAM_DEVICE_ID',
+      camDeviceKey: 'NTH_SCANPHOTO_PC_CAM_DEVICE_ID',
       cooldownMs: 1800,
       throttleMs: 250,
       maxShotWidth: 1024,
@@ -388,22 +388,27 @@
       return c.toDataURL('image/jpeg', CONFIG.jpegQuality);
     }
 
+    // Chỉ dùng dropdown deviceId trên máy tính; điện thoại luôn ưu tiên camera sau
     async function refreshCameraDevices() {
+      if (isMobileDevice()) {
+        camSelectEl.style.display = 'none';
+        return;
+      }
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter(d => d.kind === 'videoinput');
-        if (cams.length <= 1 && !isMobileDevice()) {
-          camSelectEl.style.display = cams.length === 1 ? 'block' : 'none';
-        } else if (cams.length > 0) {
-          camSelectEl.style.display = 'block';
+        if (!cams.length) {
+          camSelectEl.style.display = 'none';
+          return;
         }
+        camSelectEl.style.display = 'block';
         const savedId = localStorage.getItem(CONFIG.camDeviceKey) || '';
-        camSelectEl.innerHTML = '<option value="">-- Camera tự động --</option>';
+        camSelectEl.innerHTML = '<option value="">-- Camera máy tính (tự động) --</option>';
         cams.forEach((cam, idx) => {
           const opt = document.createElement('option');
           opt.value = cam.deviceId;
-          opt.textContent = cam.label || `Camera ${idx + 1}`;
+          opt.textContent = cam.label || `Webcam ${idx + 1}`;
           if (cam.deviceId === savedId) opt.selected = true;
           camSelectEl.appendChild(opt);
         });
@@ -411,9 +416,11 @@
     }
 
     function onSelectCameraDevice() {
+      if (isMobileDevice()) return;
       const devId = camSelectEl.value || '';
       if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
       else localStorage.removeItem(CONFIG.camDeviceKey);
+
       if (gunStream) {
         gunStream.getTracks().forEach(t => t.stop());
         gunStream = null;
@@ -426,13 +433,12 @@
 
     async function ensureGunCameraStream() {
       if (gunStream && gunStream.active) return gunVideoEl;
-      const savedId = camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '';
+      const mobile = isMobileDevice();
+      const savedId = !mobile ? (camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '') : '';
       const constraints = {
         video: savedId
           ? { deviceId: { exact: savedId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-          : (isMobileDevice()
-              ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-              : { width: { ideal: 1280 }, height: { ideal: 720 } }),
+          : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       };
       try {
@@ -440,9 +446,11 @@
       } catch (_) {
         gunStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
-      const track = gunStream.getVideoTracks()[0];
-      const devId = track && track.getSettings ? track.getSettings().deviceId : '';
-      if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
+      if (!mobile) {
+        const track = gunStream.getVideoTracks()[0];
+        const devId = track && track.getSettings ? track.getSettings().deviceId : '';
+        if (devId) localStorage.setItem(CONFIG.camDeviceKey, devId);
+      }
 
       if (!gunVideoEl) {
         gunVideoEl = document.createElement('video');
@@ -656,7 +664,8 @@
         html5QrCode = new Html5Qrcode('cameraView', opts);
       }
 
-      const savedId = camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '';
+      const mobile = isMobileDevice();
+      const savedId = !mobile ? (camSelectEl.value || localStorage.getItem(CONFIG.camDeviceKey) || '') : '';
       const camArg = savedId ? { deviceId: { exact: savedId } } : { facingMode: 'environment' };
       const config = {
         fps: 25,
