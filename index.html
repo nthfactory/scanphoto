@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.5)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.6)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -19,8 +19,9 @@
     html, body { width: 100%; max-width: 100%; overflow-x: hidden; background: var(--bg); color: var(--ink); }
     body { padding: 10px; }
 
+    /* Desktop / Web layout mặc định */
     .main-layout { display: flex; gap: 12px; align-items: stretch; width: 100%; min-height: calc(100vh - 20px); }
-    .left-panel { flex: 0 0 27%; min-width: 295px; max-width: 375px; display: flex; flex-direction: column; gap: 10px; }
+    .left-panel { flex: 0 0 340px; min-width: 315px; max-width: 400px; display: flex; flex-direction: column; gap: 10px; }
     .right-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
     .header {
@@ -69,7 +70,8 @@
       border-bottom: 1px solid #334155;
     }
     .cam-controls .btn { flex: 1 1 0; min-width: 0; padding: 7px 5px; font-size: 10.5px; white-space: nowrap; }
-    #cameraView { width: 100%; min-height: 215px; position: relative; z-index: 1; }
+    #cameraView { width: 100%; height: 210px; max-height: 220px; overflow: hidden; position: relative; z-index: 1; background: #000; }
+    #cameraView video { width: 100% !important; height: 100% !important; object-fit: cover !important; }
     .cam-live-badge {
       position: absolute; top: 48px; left: 8px; z-index: 10;
       background: rgba(5, 150, 105, 0.92); color: #fff;
@@ -127,7 +129,7 @@
     .kpi-card.danger { background: #fef2f2; border-color: #fca5a5; } .kpi-card.danger .kpi-num { color: #b91c1c; }
 
     .preview-stage {
-      flex: 0 0 38%; min-height: 185px; border: 1px solid var(--line); border-radius: 9px;
+      flex: 0 0 230px; height: 230px; min-height: 190px; border: 1px solid var(--line); border-radius: 9px;
       background: #0f172a; display: flex; align-items: center; justify-content: center;
       overflow: hidden; position: relative; margin-bottom: 8px;
     }
@@ -152,13 +154,24 @@
     .pill.pending { background: #fef3c7; color: #92400e; }
     .pill.failed { background: #fee2e2; color: #991b1b; }
 
+    /* Mobile layout */
+    body.ui-mobile { padding: 8px; }
+    body.ui-mobile .main-layout { flex-direction: column; min-height: auto; }
+    body.ui-mobile .left-panel { flex: none; width: 100%; min-width: 0; max-width: 100%; }
+    body.ui-mobile #cameraView { height: 260px; max-height: 300px; }
+    body.ui-mobile .right-control-card { height: auto; max-height: none; overflow: visible; }
+    body.ui-mobile .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    body.ui-mobile .preview-stage { flex: none; height: 220px; }
+    body.ui-mobile .table-wrap { max-height: 55vh; }
+
     @media (max-width: 960px) {
       body { padding: 8px; }
       .main-layout { flex-direction: column; min-height: auto; }
-      .left-panel { flex: none; width: 100%; max-width: 100%; }
+      .left-panel { flex: none; width: 100%; min-width: 0; max-width: 100%; }
+      #cameraView { height: 260px; max-height: 300px; }
       .right-control-card { height: auto; max-height: none; overflow: visible; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .preview-stage { height: 220px; flex: none; }
+      .preview-stage { flex: none; height: 220px; }
       .table-wrap { max-height: 55vh; }
     }
   </style>
@@ -173,7 +186,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.5</span>
+              <span class="ver-pill">v1.6.6</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -189,7 +202,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.5</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.6</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -273,7 +286,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.5';
+    var APP_VERSION = 'v1.6.6';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -330,6 +343,14 @@
 
     function isMobileDevice() {
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 960;
+    }
+    function isLandscapeDesktop() {
+      return !isMobileDevice() && window.innerWidth >= window.innerHeight;
+    }
+    function applyDeviceLayoutMode() {
+      var mobile = isMobileDevice();
+      document.body.classList.toggle('ui-mobile', mobile);
+      document.body.classList.toggle('ui-desktop', !mobile);
     }
     function safeFocusInput() {
       if (isMobileDevice() || isCameraRunning) return;
@@ -723,6 +744,7 @@
       if (typeof Html5Qrcode === "undefined") { alert('Thư viện quét camera chưa tải được.'); return; }
       isStartingCamera = true;
       camScanLockedUntil = 0;
+      applyDeviceLayoutMode();
 
       var overlay = document.getElementById('cameraOverlay');
       var autoEl = document.getElementById('autoPhoto');
@@ -746,12 +768,17 @@
         html5QrCode = new Html5Qrcode("cameraView", qrOpts);
       }
 
+      var desktopLandscape = isLandscapeDesktop();
       var config = {
         fps: 12,
         qrbox: function(w, h) {
-          return { width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) };
+          return desktopLandscape
+            ? { width: Math.max(200, Math.floor(w * 0.84)), height: Math.max(75, Math.floor(h * 0.42)) }
+            : { width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) };
         },
-        videoConstraints: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
+        videoConstraints: desktopLandscape
+          ? { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 } }
+          : { facingMode: "environment", width: { ideal: 720 }, height: { ideal: 1280 } }
       };
 
       html5QrCode.start(
@@ -825,9 +852,11 @@
         handleManualSubmit();
       }
     });
+    window.addEventListener('resize', applyDeviceLayoutMode);
     window.addEventListener('online', function() { pumpQueue(); });
     window.addEventListener('load', function() {
       console.log('[NTH ScanPhoto] loaded', APP_VERSION);
+      applyDeviceLayoutMode();
       var vEl = document.getElementById('appVersionText');
       if (vEl) vEl.textContent = APP_VERSION;
       try {
