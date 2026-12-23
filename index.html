@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.6)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.7)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -58,6 +58,22 @@
     }
     .btn-link-sm { background: none; border: none; color: var(--blue); font-weight: 700; cursor: pointer; font-size: 11px; }
     .btn-link-sm:hover { text-decoration: underline; }
+
+    .resource-links-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    }
+    .res-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #f8fafc; border: 1px solid var(--line); border-radius: 7px;
+      padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--ink);
+    }
+    .res-chip a { color: var(--blue); text-decoration: none; }
+    .res-chip a:hover { text-decoration: underline; }
+    .res-copy-btn {
+      background: #e2e8f0; color: #0f172a; border: none; border-radius: 5px;
+      padding: 2px 6px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .res-copy-btn:hover { background: #cbd5e1; }
 
     #cameraOverlay {
       display: none; flex-direction: column;
@@ -186,7 +202,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.6</span>
+              <span class="ver-pill">v1.6.7</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -202,7 +218,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.6</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.7</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -247,8 +263,18 @@
           <div style="font-family:'Montserrat',sans-serif; font-size:12.5px; font-weight:700; color:#1e293b;">
             🖼️ ẢNH VỪA CHỤP & LỊCH SỬ ĐỒNG BỘ GOOGLE SHEET
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input type="text" id="filterInput" class="text-input" style="margin:0; width:170px; padding:5px 9px;" placeholder="🔎 Lọc mã..." oninput="renderRows()">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <div class="resource-links-bar">
+              <span class="res-chip">
+                📁 <a id="driveFolderLink" href="https://drive.google.com/drive/folders/104n_mGMORaeJrBv-snP9vn3fV_SobfhM" target="_blank" rel="noopener">Thư mục ảnh</a>
+                <button type="button" class="res-copy-btn" onclick="copyResourceLink('driveFolderLink', this)">Copy</button>
+              </span>
+              <span class="res-chip">
+                📊 <a id="scanLogSheetLink" href="https://docs.google.com/spreadsheets/d/1AfJEjzNNJVOfgBC0gooF_ZsJ3AgJf0vUC0Oe9cM_kUI/edit#gid=0" target="_blank" rel="noopener">SCAN_LOG</a>
+                <button type="button" class="res-copy-btn" onclick="copyResourceLink('scanLogSheetLink', this)">Copy</button>
+              </span>
+            </div>
+            <input type="text" id="filterInput" class="text-input" style="margin:0; width:150px; padding:5px 9px;" placeholder="🔎 Lọc mã..." oninput="renderRows()">
             <button class="btn btn-snap" style="padding:6px 10px; font-size:11px;" onclick="clearFailed()">Xóa lỗi cũ</button>
           </div>
         </div>
@@ -286,8 +312,10 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.6';
+    var APP_VERSION = 'v1.6.7';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
+    var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/104n_mGMORaeJrBv-snP9vn3fV_SobfhM';
+    var SCAN_LOG_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1AfJEjzNNJVOfgBC0gooF_ZsJ3AgJf0vUC0Oe9cM_kUI/edit#gid=0';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
     var DONE_KEY = 'NTH_SCANPHOTO_DONE_V1';
@@ -340,6 +368,32 @@
     var queueBadgeEl = document.getElementById('queueBadgeText');
     var fastToastEl = document.getElementById('fastToast');
     var fastToastTextEl = document.getElementById('fastToastText');
+
+    function copyResourceLink(anchorId, btnEl) {
+      var a = document.getElementById(anchorId);
+      var url = a ? a.href : '';
+      if (!url) return;
+      var doneFeedback = function() {
+        if (!btnEl) return;
+        var old = btnEl.textContent;
+        btnEl.textContent = 'Đã copy';
+        setTimeout(function() { btnEl.textContent = old; }, 1200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(doneFeedback).catch(function() { fallbackCopy_(url, doneFeedback); });
+      } else {
+        fallbackCopy_(url, doneFeedback);
+      }
+    }
+    function fallbackCopy_(text, cb) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
 
     function isMobileDevice() {
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 960;
@@ -859,6 +913,10 @@
       applyDeviceLayoutMode();
       var vEl = document.getElementById('appVersionText');
       if (vEl) vEl.textContent = APP_VERSION;
+      var fLink = document.getElementById('driveFolderLink');
+      if (fLink) fLink.href = DRIVE_FOLDER_URL;
+      var sLink = document.getElementById('scanLogSheetLink');
+      if (sLink) sLink.href = SCAN_LOG_SHEET_URL;
       try {
         var cachedT = JSON.parse(localStorage.getItem(TARGETS_CACHE_KEY) || 'null');
         renderTargetOptions(cachedT);
