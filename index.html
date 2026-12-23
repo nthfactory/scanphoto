@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.7)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.8)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -59,13 +59,11 @@
     .btn-link-sm { background: none; border: none; color: var(--blue); font-weight: 700; cursor: pointer; font-size: 11px; }
     .btn-link-sm:hover { text-decoration: underline; }
 
-    .resource-links-bar {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-    }
+    .resource-links-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .res-chip {
       display: inline-flex; align-items: center; gap: 5px;
       background: #f8fafc; border: 1px solid var(--line); border-radius: 7px;
-      padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--ink);
+      padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap;
     }
     .res-chip a { color: var(--blue); text-decoration: none; }
     .res-chip a:hover { text-decoration: underline; }
@@ -136,6 +134,7 @@
       padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0;
       flex-wrap: wrap; flex-shrink: 0;
     }
+    .right-top-bar .btn { white-space: nowrap; flex-shrink: 0; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; flex-shrink: 0; }
     .kpi-card { background: #f8fafc; border: 1.5px solid var(--line); border-radius: 8px; padding: 7px 10px; }
     .kpi-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
@@ -202,7 +201,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.7</span>
+              <span class="ver-pill">v1.6.8</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -218,7 +217,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.7</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.8</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -275,7 +274,7 @@
               </span>
             </div>
             <input type="text" id="filterInput" class="text-input" style="margin:0; width:150px; padding:5px 9px;" placeholder="🔎 Lọc mã..." oninput="renderRows()">
-            <button class="btn btn-snap" style="padding:6px 10px; font-size:11px;" onclick="clearFailed()">Xóa lỗi cũ</button>
+            <button class="btn btn-snap" style="padding:6px 10px; font-size:11px; white-space:nowrap; flex-shrink:0;" onclick="clearFailed()">Xóa lỗi cũ</button>
           </div>
         </div>
 
@@ -300,6 +299,7 @@
                 <th>Mã</th>
                 <th>Đích / Cột</th>
                 <th>Ảnh</th>
+                <th>Thư mục</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
@@ -312,7 +312,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.7';
+    var APP_VERSION = 'v1.6.8';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/104n_mGMORaeJrBv-snP9vn3fV_SobfhM';
     var SCAN_LOG_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1AfJEjzNNJVOfgBC0gooF_ZsJ3AgJf0vUC0Oe9cM_kUI/edit#gid=0';
@@ -577,12 +577,15 @@
         spreadsheetId: t ? t.spreadsheetId : '',
         scanSheet: t ? t.sheetName : 'SCAN_LOG',
         scanColumn: t ? t.scanColumn : 'B',
-        retries: 0, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: '', _inflight: false
+        retries: 0, status: 'pending', photoUrl: '', folderPath: '', folderUrl: '',
+        scanCell: '', scanDate: '', error: '', _inflight: false
       };
       queue.push(item);
       upsertDone({
         id: id, timeStr: timeStr, code: code, source: source,
-        targetTag: targetTag, thumb: safeThumb, status: 'pending', photoUrl: '', scanCell: '', scanDate: '', error: ''
+        targetTag: targetTag, targetLabel: item.targetLabel, thumb: safeThumb,
+        status: 'pending', photoUrl: '', folderPath: '', folderUrl: '',
+        scanCell: '', scanDate: '', error: ''
       });
       saveState();
       pumpQueue();
@@ -681,6 +684,8 @@
             upsertDone({
               id: item.id, status: 'ok',
               photoUrl: data.photoUrl || '',
+              folderPath: data.folderPath || '',
+              folderUrl: data.folderUrl || '',
               scanCell: data.scanCell || '',
               scanDate: data.scanDate || '',
               error: ''
@@ -768,20 +773,25 @@
       var body = document.getElementById('rowsBody');
       var list = kw ? doneRows.filter(function(r) { return String(r.code).toUpperCase().indexOf(kw) !== -1; }) : doneRows;
       if (!list.length) {
-        body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px;">Chưa có dữ liệu quét.</td></tr>';
+        body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:16px;">Chưa có dữ liệu quét.</td></tr>';
         return;
       }
       body.innerHTML = list.map(function(r) {
         var imgCell = r.photoUrl
-          ? '<a href="' + r.photoUrl + '" target="_blank" style="color:#2563eb;font-weight:700;">Xem ảnh</a>'
+          ? '<a href="' + r.photoUrl + '" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700;">Xem ảnh</a>'
           : (isValidDataUrl_(r.thumb)
               ? '<img class="thumb" src="' + r.thumb + '" onerror="this.style.display=\'none\'" onclick="showPreview(\'' + r.thumb + '\', \'#' + r.code + '\')" />'
               : '<span style="color:#94a3b8;font-size:11px;">Đang chờ</span>');
+        var folderLabel = r.folderPath || (r.targetLabel ? (r.targetLabel + ' / ngày') : 'Thư mục');
+        var folderHref = r.folderUrl || DRIVE_FOLDER_URL;
+        var folderCell = (r.photoUrl || r.folderUrl)
+          ? '<a href="' + folderHref + '" target="_blank" rel="noopener" style="color:#0f766e;font-weight:700;" title="' + folderLabel + '">📁 ' + folderLabel + '</a>'
+          : '<span style="color:#94a3b8;font-size:11px;">—</span>';
         var actionCell = r.status === 'failed'
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
           : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
         var dst = r.targetTag || r.source || '';
-        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
+        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td>' + folderCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
     }
 
