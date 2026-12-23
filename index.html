@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.9)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.9-pro)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -166,6 +166,7 @@
     .thumb { width: 48px; height: 34px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line); cursor: pointer; }
     .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
     .pill.ok { background: #dcfce7; color: #166534; }
+    .pill.fallback { background: #dbeafe; color: #1d4ed8; }
     .pill.pending { background: #fef3c7; color: #92400e; }
     .pill.failed { background: #fee2e2; color: #991b1b; }
 
@@ -197,11 +198,11 @@
     <div class="left-panel">
       <div class="header">
         <div class="header-brand">
-          <img src="nthfactory.png" alt="NTH Logo" class="header-logo" onerror="this.style.display='none'">
+          <img src="nthfactory.png" alt="NTH Logo" class="header-logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='nthfactory%20.png';}else{this.style.display='none';}">
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.9</span>
+              <span class="ver-pill">v1.6.9-pro</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -217,7 +218,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.9</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.9-pro</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -312,8 +313,9 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.9';
+    var APP_VERSION = 'v1.6.9-pro';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
+    var FALLBACK_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxfNfDTb0Nd5-EYga2A3kzhk3gHGc5qjrDN-XoRV2SmyTQkHRM_2izlvGInvgBQ1Aws/exec';
     var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/104n_mGMORaeJrBv-snP9vn3fV_SobfhM';
     var SCAN_LOG_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1AfJEjzNNJVOfgBC0gooF_ZsJ3AgJf0vUC0Oe9cM_kUI/edit#gid=0';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
@@ -322,10 +324,16 @@
     var TARGET_KEY = 'NTH_SCANPHOTO_TARGET_V1';
     var TARGETS_CACHE_KEY = 'NTH_SCANPHOTO_TARGETS_CACHE_V1';
 
-    var MAX_CONCURRENT = 3;
+    var MAX_CONCURRENT = 2;
     var activeUploads = 0;
     var CAM_SCAN_COOLDOWN_MS = 2800;
     var camScanLockedUntil = 0;
+
+    var PRIMARY_FAIL_STREAK = 0;
+    var PRIMARY_FAIL_THRESHOLD = 2;
+    var CIRCUIT_OPEN_MS = 20000;
+    var circuitOpenUntil = 0;
+    var autoRetryTimer = null;
 
     var FALLBACK_TARGETS = [
       { id: 'none', label: 'Mặc định (chỉ SCAN_LOG)', spreadsheetId: '', sheetName: 'SCAN_LOG', scanColumn: 'B' }
@@ -368,6 +376,22 @@
     var queueBadgeEl = document.getElementById('queueBadgeText');
     var fastToastEl = document.getElementById('fastToast');
     var fastToastTextEl = document.getElementById('fastToastText');
+
+    function scheduleAutoRetry_(delayMs) {
+      if (autoRetryTimer) clearTimeout(autoRetryTimer);
+      autoRetryTimer = setTimeout(function() {
+        autoRetryTimer = null;
+        if (navigator.onLine !== false) pumpQueue();
+      }, delayMs);
+    }
+
+    function pickEndpointForItem_(item) {
+      var now = Date.now();
+      if (!FALLBACK_ENDPOINT) return { url: ENDPOINT, isFallback: false };
+      if ((item.retries || 0) >= 2) return { url: FALLBACK_ENDPOINT, isFallback: true };
+      if (now < circuitOpenUntil) return { url: FALLBACK_ENDPOINT, isFallback: true };
+      return { url: ENDPOINT, isFallback: false };
+    }
 
     function copyResourceLink(anchorId, btnEl) {
       var a = document.getElementById(anchorId);
@@ -664,12 +688,18 @@
         renderKPIs();
 
         (function(item) {
-          fetch(ENDPOINT, {
+          var route = pickEndpointForItem_(item);
+          fetch(route.url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
-              secret: item.secret, code: item.code, source: item.source,
-              operator: item.operator, imageBase64: item.imageBase64,
+              secret: item.secret,
+              eventId: item.id,
+              code: item.code,
+              source: item.source,
+              operator: item.operator,
+              imageBase64: item.photoUrl ? '' : item.imageBase64,
+              photoUrl: item.photoUrl || '',
               photoOnly: !!item.photoOnly,
               targetLabel: item.targetLabel || '',
               spreadsheetId: item.spreadsheetId || '',
@@ -679,28 +709,54 @@
           })
           .then(function(res) { return res.json(); })
           .then(function(data) {
+            if (data && data.photoUrl) item.photoUrl = data.photoUrl;
             if (!data || !data.ok) throw new Error((data && data.error) || 'SERVER_ERR');
+
+            if (!route.isFallback) {
+              PRIMARY_FAIL_STREAK = 0;
+              circuitOpenUntil = 0;
+            }
             queue = queue.filter(function(x) { return x.id !== item.id; });
+            var finalStatus = route.isFallback ? 'fallback' : 'ok';
             upsertDone({
-              id: item.id, status: 'ok',
-              photoUrl: data.photoUrl || '',
-              folderPath: data.folderPath || '',
-              folderUrl: data.folderUrl || '',
+              id: item.id,
+              status: finalStatus,
+              photoUrl: data.photoUrl || item.photoUrl || '',
+              folderPath: data.folderPath || item.folderPath || '',
+              folderUrl: data.folderUrl || item.folderUrl || '',
               scanCell: data.scanCell || '',
               scanDate: data.scanDate || '',
               error: ''
             });
-            showToast('✅ Đã lưu #' + item.code + (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ', C=' + (data.scanDate || '') + ')') : ''), 'ok');
+            showToast(
+              (route.isFallback ? '🛟 [Dự phòng] ' : '✅ ') +
+              'Đã lưu #' + item.code +
+              (data.scanCell ? (' (' + data.scanSheet + '!' + data.scanCell + ', C=' + (data.scanDate || '') + ')') : ''),
+              'ok'
+            );
           })
           .catch(function(err) {
+            var errMsg = String(err && err.message ? err.message : err);
+            var isHardErr = errMsg.indexOf('UNAUTHORIZED') !== -1 || errMsg.indexOf('EMPTY_CODE') !== -1;
+            if (!route.isFallback) {
+              PRIMARY_FAIL_STREAK++;
+              if (PRIMARY_FAIL_STREAK >= PRIMARY_FAIL_THRESHOLD && FALLBACK_ENDPOINT) {
+                circuitOpenUntil = Date.now() + CIRCUIT_OPEN_MS;
+              }
+            }
             item._inflight = false;
             item.retries = (item.retries || 0) + 1;
-            item.error = String(err && err.message ? err.message : err);
-            item.status = item.retries >= 5 ? 'failed' : 'pending';
-            upsertDone({ id: item.id, status: item.status, error: item.error });
-            showToast('⚠️ Lỗi #' + item.code + ': ' + item.error, 'err');
-            if (item.status === 'pending') {
-              setTimeout(pumpQueue, 1200);
+            item.error = errMsg;
+            if (isHardErr) {
+              item.status = 'failed';
+              upsertDone({ id: item.id, status: 'failed', error: errMsg });
+              showToast('❌ Lỗi #' + item.code + ': ' + errMsg, 'err');
+            } else {
+              item.status = 'pending';
+              upsertDone({ id: item.id, status: 'pending', error: errMsg });
+              showToast('🔁 Tự gửi lại #' + item.code + ' (lần ' + item.retries + ')', 'warn');
+              var delay = Math.min(12000, 1000 * Math.min(item.retries, 6)) + Math.floor(Math.random() * 400);
+              scheduleAutoRetry_(delay);
             }
           })
           .finally(function() {
@@ -756,7 +812,7 @@
     function renderKPIs() {
       var pending = queue.filter(function(x) { return x.status === 'pending'; }).length;
       var failed = queue.filter(function(x) { return x.status === 'failed'; }).length;
-      var ok = doneRows.filter(function(x) { return x.status === 'ok'; }).length;
+      var ok = doneRows.filter(function(x) { return x.status === 'ok' || x.status === 'fallback'; }).length;
       document.getElementById('kpiOk').textContent = ok;
       document.getElementById('kpiPending').textContent = pending;
       document.getElementById('kpiFailed').textContent = failed;
@@ -784,7 +840,7 @@
               : '<span style="color:#94a3b8;font-size:11px;">Đang chờ</span>');
         var folderLabel = r.folderPath || (r.targetLabel ? (r.targetLabel + ' / ngày') : 'Thư mục');
         var folderHref = r.folderUrl || DRIVE_FOLDER_URL;
-        var folderCell = r.status === 'ok'
+        var folderCell = (r.status === 'ok' || r.status === 'fallback')
           ? '<a href="' + folderHref + '" target="_blank" rel="noopener" style="color:#0f766e;font-weight:700;" title="' + folderLabel + '">📁 ' + folderLabel + '</a>'
           : (r.status === 'pending'
               ? '<span style="color:#94a3b8;font-size:11px;">Đang lưu...</span>'
@@ -793,7 +849,8 @@
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
           : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
         var dst = r.targetTag || r.source || '';
-        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td>' + folderCell + '</td><td><span class="pill ' + r.status + '">' + (r.status === 'ok' ? 'OK' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi')) + '</span></td><td>' + actionCell + '</td></tr>';
+        var pillText = r.status === 'ok' ? 'OK' : (r.status === 'fallback' ? 'Dự phòng' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi'));
+        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td>' + folderCell + '</td><td><span class="pill ' + r.status + '">' + pillText + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
     }
 
@@ -911,6 +968,12 @@
         finishClose();
       }
     }
+
+    setInterval(function() {
+      if (activeUploads === 0 && queue.some(function(x) { return x.status === 'pending' && !x._inflight; })) {
+        pumpQueue();
+      }
+    }, 10000);
 
     inputEl.addEventListener('keydown', function(e) {
       if (e.key === 'Enter') {
