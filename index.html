@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.8)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.9)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -201,7 +201,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.8</span>
+              <span class="ver-pill">v1.6.9</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -217,7 +217,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.8</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.9</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -312,7 +312,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.8';
+    var APP_VERSION = 'v1.6.9';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/104n_mGMORaeJrBv-snP9vn3fV_SobfhM';
     var SCAN_LOG_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1AfJEjzNNJVOfgBC0gooF_ZsJ3AgJf0vUC0Oe9cM_kUI/edit#gid=0';
@@ -784,9 +784,11 @@
               : '<span style="color:#94a3b8;font-size:11px;">Đang chờ</span>');
         var folderLabel = r.folderPath || (r.targetLabel ? (r.targetLabel + ' / ngày') : 'Thư mục');
         var folderHref = r.folderUrl || DRIVE_FOLDER_URL;
-        var folderCell = (r.photoUrl || r.folderUrl)
+        var folderCell = r.status === 'ok'
           ? '<a href="' + folderHref + '" target="_blank" rel="noopener" style="color:#0f766e;font-weight:700;" title="' + folderLabel + '">📁 ' + folderLabel + '</a>'
-          : '<span style="color:#94a3b8;font-size:11px;">—</span>';
+          : (r.status === 'pending'
+              ? '<span style="color:#94a3b8;font-size:11px;">Đang lưu...</span>'
+              : '<span style="color:#94a3b8;font-size:11px;">—</span>');
         var actionCell = r.status === 'failed'
           ? '<button class="btn-link-sm" style="color:#b91c1c;" onclick="retryOne(\'' + r.id + '\')">Gửi lại</button>'
           : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
