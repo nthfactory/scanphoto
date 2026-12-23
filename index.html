@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.1)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.2)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -172,7 +172,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.1</span>
+              <span class="ver-pill">v1.6.2</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -188,7 +188,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.1</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.2</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -272,7 +272,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.1';
+    var APP_VERSION = 'v1.6.2';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -407,8 +407,19 @@
       fastToastTextEl.textContent = msg;
     }
 
+    function splitBurstCode_(raw) {
+      var s = String(raw || '').trim();
+      if (!s) return '';
+      s = s.split(/[\r\n\t]+/)[0].trim();
+      if (s.length >= 8 && s.length % 2 === 0) {
+        var half = s.slice(0, s.length / 2);
+        if (half === s.slice(s.length / 2)) return half;
+      }
+      return s;
+    }
+
     function normalizeOrderCode(raw) {
-      var code = String(raw || '').trim().replace(/^#+/, '').toUpperCase().replace(/[|\\]/g, '/');
+      var code = splitBurstCode_(raw).replace(/^#+/, '').toUpperCase().replace(/[|\\]/g, '/');
       if (!code) return '';
       var m = code.match(/([A-Z0-9]+-[A-Z0-9\/-]+|[A-Z]*\d{5,}[A-Z0-9\/-]*)$/);
       return m ? m[1] : code;
@@ -593,6 +604,7 @@
 
     function handleManualSubmit() {
       var v = inputEl.value.trim();
+      inputEl.value = '';
       if (!v) { safeFocusInput(); return; }
       processIncomingCode(v, 'GUN_HID', false);
     }
@@ -717,7 +729,12 @@
       }
     }
 
-    inputEl.addEventListener('keypress', function(e) { if (e.key === 'Enter') handleManualSubmit(); });
+    inputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleManualSubmit();
+      }
+    });
     window.addEventListener('online', function() { pumpQueue(); });
     window.addEventListener('load', function() {
       console.log('[NTH ScanPhoto] loaded', APP_VERSION);
