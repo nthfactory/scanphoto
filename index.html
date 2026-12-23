@@ -543,10 +543,10 @@
     }
 
     function normalizeOrderCode(raw) {
-      var code = splitBurstCode_(raw).replace(/^#+/, '').toUpperCase().replace(/[|\\]/g, '/');
-      if (!code) return '';
-      var m = code.match(/([A-Z0-9]+-[A-Z0-9\/-]+|[A-Z]*\d{5,}[A-Z0-9\/-]*)$/);
-      return m ? m[1] : code;
+      var s = splitBurstCode_(raw).replace(/[\r\n\t]+/g, ' ').trim().toUpperCase();
+      if (!s) return '';
+      s = s.replace(/[|\\]/g, '/').replace(/\s+/g, '');
+      return s;
     }
 
     function compressCanvasToJpeg_(canvas, maxDim, quality) {
@@ -850,7 +850,9 @@
           : (r.scanCell ? '<span style="color:#047857;font-weight:700;">' + r.scanCell + (r.scanDate ? ' (' + r.scanDate + ')' : '') + '</span>' : '');
         var dst = r.targetTag || r.source || '';
         var pillText = r.status === 'ok' ? 'OK' : (r.status === 'fallback' ? 'Dự phòng' : (r.status === 'pending' ? 'Chờ gửi' : 'Lỗi'));
-        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>#' + r.code + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td>' + folderCell + '</td><td><span class="pill ' + r.status + '">' + pillText + '</span></td><td>' + actionCell + '</td></tr>';
+        var rawCode = String(r.code || '').trim();
+        var displayCode = rawCode.charAt(0) === '#' ? rawCode : ('#' + rawCode);
+        return '<tr><td>' + (r.timeStr || '') + '</td><td><b>' + displayCode + '</b></td><td>' + dst + '</td><td>' + imgCell + '</td><td>' + folderCell + '</td><td><span class="pill ' + r.status + '">' + pillText + '</span></td><td>' + actionCell + '</td></tr>';
       }).join('');
     }
 
