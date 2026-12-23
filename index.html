@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.4)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.5)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -173,7 +173,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.4</span>
+              <span class="ver-pill">v1.6.5</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -189,7 +189,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.4</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.5</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -273,7 +273,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.4';
+    var APP_VERSION = 'v1.6.5';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -283,6 +283,8 @@
 
     var MAX_CONCURRENT = 3;
     var activeUploads = 0;
+    var CAM_SCAN_COOLDOWN_MS = 2800;
+    var camScanLockedUntil = 0;
 
     var FALLBACK_TARGETS = [
       { id: 'none', label: 'Mặc định (chỉ SCAN_LOG)', spreadsheetId: '', sheetName: 'SCAN_LOG', scanColumn: 'B' }
@@ -293,6 +295,8 @@
 
     var html5QrCode = null;
     var isCameraRunning = false;
+    var isStartingCamera = false;
+    var isStoppingCamera = false;
     var isFlashOn = false;
     var prevAutoPhotoState = null;
     var lastScanCode = '';
@@ -514,9 +518,14 @@
       var cleanCode = normalizeOrderCode(rawCode);
       if (!cleanCode) return;
       var now = Date.now();
+      var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
       if (!forcePhoto) {
-        if (cleanCode === lastScanCode && (now - lastScanTime) < 1800) return;
-        if ((now - lastScanTime) < 250) return;
+        if (src === 'PHONE_CAM' && now < camScanLockedUntil) return;
+        if (cleanCode === lastScanCode && (now - lastScanTime) < 2500) return;
+        if ((now - lastScanTime) < 450) return;
+      }
+      if (src === 'PHONE_CAM') {
+        camScanLockedUntil = now + CAM_SCAN_COOLDOWN_MS;
       }
       lastScanCode = cleanCode;
       lastScanTime = now;
@@ -529,7 +538,6 @@
 
       var needPhoto = Boolean(forcePhoto) || document.getElementById('autoPhoto').checked;
       var imageBase64 = needPhoto ? captureFrameFromCameraView() : '';
-      var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
       enqueuePhotoForCode(cleanCode, src, imageBase64, src, false);
     }
 
@@ -711,7 +719,11 @@
 
     function toggleCamera() { isCameraRunning ? stopCamera() : startCamera(); }
     function startCamera() {
+      if (isStartingCamera || isStoppingCamera || isCameraRunning) return;
       if (typeof Html5Qrcode === "undefined") { alert('Thư viện quét camera chưa tải được.'); return; }
+      isStartingCamera = true;
+      camScanLockedUntil = 0;
+
       var overlay = document.getElementById('cameraOverlay');
       var autoEl = document.getElementById('autoPhoto');
       if (autoEl && prevAutoPhotoState === null) {
@@ -735,7 +747,7 @@
       }
 
       var config = {
-        fps: 25,
+        fps: 12,
         qrbox: function(w, h) {
           return { width: Math.max(180, Math.floor(w * 0.86)), height: Math.max(90, Math.floor(h * 0.45)) };
         },
@@ -745,9 +757,10 @@
       html5QrCode.start(
         { facingMode: "environment" },
         config,
-        function(decodedText) { processIncomingCode(decodedText, 'PHONE_CAM', true); },
+        function(decodedText) { processIncomingCode(decodedText, 'PHONE_CAM', false); },
         function() {}
       ).then(function() {
+        isStartingCamera = false;
         isCameraRunning = true;
         setCameraButtonState(true);
         try {
@@ -758,6 +771,7 @@
           if (caps && caps.torch) flashBtnEl.style.display = 'inline-flex';
         } catch (e) {}
       }).catch(function(err) {
+        isStartingCamera = false;
         stopCamera();
         alert('Không mở được Camera (' + err + ').');
       });
@@ -777,6 +791,8 @@
     }
 
     function stopCamera() {
+      if (isStoppingCamera) return;
+      isStoppingCamera = true;
       var overlay = document.getElementById('cameraOverlay');
       var autoEl = document.getElementById('autoPhoto');
       if (autoEl && prevAutoPhotoState !== null) {
@@ -790,6 +806,8 @@
 
       var finishClose = function() {
         isCameraRunning = false;
+        isStartingCamera = false;
+        isStoppingCamera = false;
         overlay.style.display = 'none';
         setCameraButtonState(false);
       };
