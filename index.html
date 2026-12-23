@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>NTH - Scan & Chụp Ảnh (v1.6.3)</title>
+  <title>NTH - Scan & Chụp Ảnh (v1.6.4)</title>
   <link rel="icon" type="image/png" href="nthfactory.png">
   <link rel="apple-touch-icon" href="nthfactory.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
@@ -86,10 +86,11 @@
       padding: 9px 7px; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700;
       border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     }
-    .btn-stage-go { flex: 1; background: var(--green); color: #fff; }
+    .btn-stage-go { flex: 0.85; background: var(--green); color: #fff; }
     .btn-stage-go:hover { background: var(--green-dark); }
-    .btn-camera { flex: 1.15; background: var(--teal); color: #fff; }
-    .btn-snap { flex: 0.8; background: #e2e8f0; color: #1e293b; border: 1px solid var(--line); }
+    .btn-camera { flex: 1.55; background: var(--teal); color: #fff; line-height: 1.2; }
+    .btn-camera.active { background: #047857; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35); }
+    .btn-snap { flex: 0.85; background: #e2e8f0; color: #1e293b; border: 1px solid var(--line); }
     .btn-wide { width: 100%; background: var(--blue); color: #fff; margin-bottom: 6px; }
     .btn-danger { background: var(--red); color: #fff; }
     .btn-flash { background: #f59e0b; color: #0f172a; }
@@ -172,7 +173,7 @@
           <div class="header-text">
             <div class="header-title-row">
               <h1>NTH - Scan & Chụp Ảnh</h1>
-              <span class="ver-pill">v1.6.3</span>
+              <span class="ver-pill">v1.6.4</span>
             </div>
             <p>176 Nguyễn Văn Giáp - Từ Liêm - Hà Nội</p>
           </div>
@@ -188,7 +189,7 @@
 
         <div class="status-strip">
           <span id="queueBadgeText" style="color:#166534;">☁️ Đã đồng bộ</span>
-          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.3</span>
+          <span id="appVersionText" style="color:#64748b; font-weight:700;">v1.6.4</span>
           <button class="btn-link-sm" onclick="retryFailed()">🔁 Gửi lại lỗi</button>
         </div>
 
@@ -209,7 +210,7 @@
 
         <div class="btn-group">
           <button class="btn btn-stage-go" onclick="handleManualSubmit()">✅ Ghi ngay</button>
-          <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã</button>
+          <button id="cameraToggleBtn" class="btn btn-camera" onclick="toggleCamera()">📷 Quét mã + Tự động chụp</button>
           <button class="btn btn-snap" onclick="manualReshot()">📸 Chụp lại</button>
         </div>
 
@@ -272,7 +273,7 @@
   </div>
 
   <script>
-    var APP_VERSION = 'v1.6.3';
+    var APP_VERSION = 'v1.6.4';
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxPBulHIZRKsBN04ZjtMwBKD2TMyQ8XpoNq8jNtnMZKMjP7P6RVd2vvPNqhKkCCBY0T/exec';
     var SECRET = 'NTH_SCAN_PHOTO_2026';
     var QUEUE_KEY = 'NTH_SCANPHOTO_QUEUE_V1';
@@ -293,6 +294,7 @@
     var html5QrCode = null;
     var isCameraRunning = false;
     var isFlashOn = false;
+    var prevAutoPhotoState = null;
     var lastScanCode = '';
     var lastScanTime = 0;
     var lastSubmittedCode = '';
@@ -525,7 +527,7 @@
       if (navigator.vibrate) navigator.vibrate(80);
       flashCameraGreen();
 
-      var needPhoto = forcePhoto || document.getElementById('autoPhoto').checked;
+      var needPhoto = Boolean(forcePhoto) || document.getElementById('autoPhoto').checked;
       var imageBase64 = needPhoto ? captureFrameFromCameraView() : '';
       var src = source || (isCameraRunning ? 'PHONE_CAM' : 'GUN_HID');
       enqueuePhotoForCode(cleanCode, src, imageBase64, src, false);
@@ -649,8 +651,18 @@
       processIncomingCode(v, 'GUN_HID', false);
     }
     function manualReshot() {
-      if (!lastSubmittedCode) return;
-      processIncomingCode(lastSubmittedCode, 'MANUAL_SHOT', true);
+      if (!lastSubmittedCode) {
+        showToast('⚠️ Chưa có mã nào — hãy quét hoặc bắn mã trước rồi mới bấm Chụp lại.', 'warn');
+        return;
+      }
+      var imageBase64 = captureFrameFromCameraView();
+      if (!imageBase64) {
+        showToast('⚠️ Camera chưa có khung hình để chụp lại.', 'warn');
+        return;
+      }
+      playBeep(true);
+      flashCameraGreen();
+      enqueuePhotoForCode(lastSubmittedCode, 'MANUAL_SHOT', imageBase64, 'CHỤP LẠI', true);
     }
 
     function renderKPIs() {
@@ -690,10 +702,22 @@
       }).join('');
     }
 
+    function setCameraButtonState(running) {
+      var btn = document.getElementById('cameraToggleBtn');
+      if (!btn) return;
+      btn.innerText = running ? '✖ Tắt Cam' : '📷 Quét mã + Tự động chụp';
+      btn.classList.toggle('active', !!running);
+    }
+
     function toggleCamera() { isCameraRunning ? stopCamera() : startCamera(); }
     function startCamera() {
       if (typeof Html5Qrcode === "undefined") { alert('Thư viện quét camera chưa tải được.'); return; }
       var overlay = document.getElementById('cameraOverlay');
+      var autoEl = document.getElementById('autoPhoto');
+      if (autoEl && prevAutoPhotoState === null) {
+        prevAutoPhotoState = autoEl.checked;
+        autoEl.checked = true;
+      }
       overlay.style.display = 'flex';
       isFlashOn = false;
       flashBtnEl.style.display = 'none';
@@ -721,11 +745,11 @@
       html5QrCode.start(
         { facingMode: "environment" },
         config,
-        function(decodedText) { processIncomingCode(decodedText, 'PHONE_CAM', false); },
+        function(decodedText) { processIncomingCode(decodedText, 'PHONE_CAM', true); },
         function() {}
       ).then(function() {
         isCameraRunning = true;
-        document.getElementById('cameraToggleBtn').innerText = '✖ Tắt Cam';
+        setCameraButtonState(true);
         try {
           var caps = html5QrCode.getRunningTrackCapabilities();
           var adv = [];
@@ -754,20 +778,26 @@
 
     function stopCamera() {
       var overlay = document.getElementById('cameraOverlay');
+      var autoEl = document.getElementById('autoPhoto');
+      if (autoEl && prevAutoPhotoState !== null) {
+        autoEl.checked = prevAutoPhotoState;
+        prevAutoPhotoState = null;
+      }
       isFlashOn = false;
       flashBtnEl.style.display = 'none';
       flashBtnEl.classList.remove('active');
       flashBtnEl.innerText = '🔦 Đèn';
-      if (html5QrCode && isCameraRunning) {
-        html5QrCode.stop().catch(function() {}).finally(function() {
-          isCameraRunning = false;
-          overlay.style.display = 'none';
-          document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
-        });
-      } else {
-        overlay.style.display = 'none';
+
+      var finishClose = function() {
         isCameraRunning = false;
-        document.getElementById('cameraToggleBtn').innerText = '📷 Quét mã';
+        overlay.style.display = 'none';
+        setCameraButtonState(false);
+      };
+
+      if (html5QrCode && isCameraRunning) {
+        html5QrCode.stop().catch(function() {}).finally(finishClose);
+      } else {
+        finishClose();
       }
     }
 
